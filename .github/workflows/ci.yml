@@ -36,7 +36,7 @@ jobs:
           scripts/apply.sh
 
       - name: Compile
-        working-directory: .upstream
+        working-directory: upstream
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           gradle :application:app:compileDebugAndroidTestKotlin --console=plain
@@ -78,7 +78,7 @@ jobs:
           api-level: 30
           arch: x86_64
           profile: pixel_6
-          working-directory: .upstream
+          working-directory: upstream
           script: >
             gradle :application:app:connectedDebugAndroidTest
             -Pandroid.testInstrumentationRunnerArguments.package=org.videolan.vlc.kaspresso

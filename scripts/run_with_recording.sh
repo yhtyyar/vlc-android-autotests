@@ -10,7 +10,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="${PROJECT_ROOT:-$SCRIPT_DIR/../.upstream}"  # the checkout prepared by scripts/apply.sh
+PROJECT_ROOT="${PROJECT_ROOT:-$SCRIPT_DIR/../upstream}"  # the checkout prepared by scripts/apply.sh
 PROJECT_ROOT="$(cd "$PROJECT_ROOT" && pwd)"
 RECORDINGS_DIR="$PROJECT_ROOT/kaspresso_screenrecords"
 ALLURE_DIR="$PROJECT_ROOT/kaspresso_allure_results"

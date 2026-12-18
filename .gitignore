@@ -1,4 +1,4 @@
-.upstream/
+upstream/
 build/
 .gradle/
 local.properties

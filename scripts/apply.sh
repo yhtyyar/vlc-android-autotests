@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Overlays this repo's tests onto a pinned upstream VLC for Android checkout.
 #
-# Usage: scripts/apply.sh [dest-dir]     (default: ./.upstream)
+# Usage: scripts/apply.sh [dest-dir]     (default: ./upstream)
 # Safe to re-run: the clone and the patch are only done once, tests and media are refreshed.
 set -euo pipefail
 
@@ -14,7 +14,7 @@ LIBVLCJNI_URL="https://code.videolan.org/videolan/libvlcjni.git"
 LIBVLCJNI_SHA="08cbcce16a2f2cf9ca64f253cc8688d8b55a97da"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DEST="${1:-$ROOT/.upstream}"
+DEST="${1:-$ROOT/upstream}"
 TEST_DIR="application/app/src/androidTest/java/org/videolan/vlc/kaspresso"
 ASSET_DIR="application/app/src/androidTest/assets/media"
 

@@ -51,8 +51,8 @@ own device and media handling. View ids come from the app's layouts, not from gu
 Requirements: JDK 17, Android SDK, Gradle 9.3.1 (upstream does not commit a wrapper), ffmpeg, git, an emulator or device.
 
 ```bash
-scripts/apply.sh                      # clones upstream at the pinned SHA into ./.upstream and overlays the tests
-cd .upstream
+scripts/apply.sh                      # clones upstream at the pinned SHA into ./upstream and overlays the tests
+cd upstream
 echo "sdk.dir=$ANDROID_HOME" > local.properties
 
 # compile only, no device needed
