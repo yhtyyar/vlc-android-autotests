@@ -1,0 +1,7 @@
+.upstream/
+build/
+.gradle/
+local.properties
+*.log
+kaspresso_screenrecords/
+kaspresso_allure_results/
