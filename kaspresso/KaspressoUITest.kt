@@ -22,6 +22,7 @@ import org.videolan.tools.KEY_SHOW_WHATS_NEW
 import org.videolan.tools.Settings
 import org.videolan.tools.putSingle
 import org.videolan.vlc.gui.MainActivity
+import org.videolan.vlc.kaspresso.utils.DemoMode
 import org.videolan.vlc.util.TestCoroutineContextProvider
 import java.util.concurrent.TimeUnit
 
@@ -32,9 +33,8 @@ import java.util.concurrent.TimeUnit
  *  - Каждый тест начинается ЧЕЛОВЕЧЕСКИ: приложение может быть запущено через UI Automator
  *    (имитация того, как запускает приложение обычный пользователь)
  *  - Перед каждым тестом устройство настраивается:
- *      * Яркость на максимум для визуальной наглядности
+ *      * Анимации выключены (в demoMode: яркость, show_touches, pointer_location, анимации 1.0)
  *      * Экран не гаснет (таймаут отключён)
- *      * Включен show_touches (видны клики на экране)
  *  - После каждого теста устройство возвращается в исходное состояние
  *  - Медиабиблиотека запускается и ждёт завершения сканирования
  *  - Onboarding пропускается если он появился
@@ -144,19 +144,14 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
     /** ======== Device Setup / Visualization ======== */
 
     /**
-     * Настраивает устройство для визуальной наглядности:
-     *  - Максимальная яркость экрана
-     *  - Таймаут экрана отключён (никогда не гаснет)
-     *  - Show touches включён (видны клики на экране)
-     *  - Pointer location — след за пальцем
+     * Visual demo (touches, pointer trail, brightness, animations) only with `-e demoMode true`;
+     * see [DemoMode]. By default this pins the animation scales to 0 and keeps the screen on.
      */
     private fun setupDeviceForVisualization() {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         try {
-            device.executeShellCommand("settings put system screen_brightness 255")
             device.executeShellCommand("settings put system screen_off_timeout 1800000")
-            device.executeShellCommand("settings put system show_touches 1")
-            device.executeShellCommand("settings put system pointer_location 1")
+            DemoMode.apply(device)
         } catch (e: Exception) {
             println("[KaspressoUITest] Не удалось настроить устройство: ${e.message}")
         }
@@ -165,12 +160,12 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
     private fun restoreDeviceSettings() {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         try {
-            device.executeShellCommand("settings put system show_touches 0")
-            device.executeShellCommand("settings put system pointer_location 0")
+            DemoMode.restore(device)
         } catch (e: Exception) {
-            // Игнорируем
+            // the device may have gone away
         }
     }
+
 
     /** ======== App Launch Methods ======== */
 
