@@ -18,6 +18,7 @@ import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import org.videolan.resources.util.startMedialibrary
 import org.videolan.tools.KEY_SHOW_UPDATE
+import org.videolan.tools.KEY_SHOW_WHATS_NEW
 import org.videolan.tools.Settings
 import org.videolan.tools.putSingle
 import org.videolan.vlc.gui.MainActivity
@@ -66,11 +67,25 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
     val storagePermissionGrant: GrantPermissionRule =
         GrantPermissionRule.grant(*buildPermissionList())
 
-    /** Отключаем диалог обновления nightly build */
+    /**
+     * Состояние приложения до запуска Activity:
+     *  - диалог обновления nightly build и шторка "What's new" отключены — на чистой
+     *    установке шторка "What's new in VLC 3.7" перекрывает главный экран при запуске
+     *    из лаунчера (найдено на CI-эмуляторе, AppLaunchTest);
+     *  - на Android 11+ VLC работает с доступом ко всем файлам (MANAGE_EXTERNAL_STORAGE),
+     *    его просит онбординг. Без него медиатека не видит файлы, скопированные тестом
+     *    через shell (scoped storage), и тесты воспроизведения пропускаются. Выдаём через
+     *    appops от shell — так же, как пользователь включает это в настройках.
+     */
     @get:Rule(order = 1)
-    val skipNightlyUpdateDialog = object : ExternalResource() {
+    val appPreconditions = object : ExternalResource() {
         override fun before() {
             Settings.getInstance(context).putSingle(KEY_SHOW_UPDATE, false)
+            Settings.getInstance(context).putSingle(KEY_SHOW_WHATS_NEW, false)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+                    .executeShellCommand("appops set --uid $VLC_PACKAGE MANAGE_EXTERNAL_STORAGE allow")
+            }
         }
     }
 

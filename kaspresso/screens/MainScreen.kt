@@ -43,7 +43,12 @@ object MainScreen : KScreen<MainScreen>() {
     // ======== Video Tab Content ========
     // Видео-грид (GridView, не RecyclerView)
     val videoGridList = KView { withId(R.id.video_grid) }
-    val videoGridEmptyState = KTextView { withId(R.id.empty_loading) }
+    // Пустая библиотека: грид скрыт (GONE), вместо него EmptyLoadingState. В ViewPager вкладки
+    // Video таких view несколько, поэтому сужаем до показанного.
+    val videoGridEmptyState = KView {
+        withId(R.id.empty_loading)
+        isDisplayed()
+    }
 
     // ======== Audio Tab Content ========
     // RecyclerView со списком аудио-файлов

@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Runs the Kaspresso suite on an already booted emulator and collects artifacts.
+# Called by .github/workflows/emulator.yml inside reactivecircus/android-emulator-runner;
+# also works locally against one connected device after scripts/apply.sh.
+#
+# Usage: scripts/ci_emulator_tests.sh
+# Output: ./ci-artifacts (JUnit XML, Gradle HTML report, logcat, Kaspresso screenshots / video / view dumps from the device).
+# Exit code: the result of the main suite. AudioPlaybackTest (TC-004) is excluded from it: it hangs the
+# instrumentation (docs/FINDINGS.md). RUN_AUDIO_TEST=true runs it separately with a 10 min limit; its
+# result is reported but does not change the exit code.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+UP="$ROOT/upstream"
+OUT="$ROOT/ci-artifacts"
+PKG="org.videolan.vlc.kaspresso"
+APP="org.videolan.vlc.debug"
+RESULTS="$UP/application/app/build/outputs/androidTest-results/connected"
+REPORTS="$UP/application/app/build/reports/androidTests/connected"
+ARG="-Pandroid.testInstrumentationRunnerArguments"
+
+rm -rf "$OUT"
+mkdir -p "$OUT"
+
+adb logcat -c || true
+adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
+LOGCAT_PID=$!
+
+# run_suite <name> <time limit> <gradle args...>
+run_suite() {
+    local name=$1 limit=$2
+    shift 2
+    echo "::group::$name"
+    rm -rf "$RESULTS" "$REPORTS"
+    timeout --kill-after=30s "$limit" gradle -p "$UP" :application:app:connectedDebugAndroidTest \
+        --console=plain -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true "$@"
+    local rc=$?
+    echo "::endgroup::"
+    if [[ $rc -eq 124 || $rc -eq 137 ]]; then
+        echo "::error::$name: killed after $limit (hang)"
+        adb shell am force-stop "$APP" || true
+    fi
+    mkdir -p "$OUT/$name"
+    [[ -d "$RESULTS" ]] && cp -r "$RESULTS" "$OUT/$name/junit"
+    [[ -d "$REPORTS" ]] && cp -r "$REPORTS" "$OUT/$name/html"
+    echo "$rc" > "$OUT/$name/exit-code"
+    return $rc
+}
+
+# Install first and give VLC "all files access" (what its onboarding asks for on Android 11+), so the
+# app process starts with it. KaspressoUITest grants it again; this makes CI independent of when
+# the running process picks up the app-op change.
+gradle -p "$UP" :application:app:installDebug --console=plain -q
+adb shell appops set --uid "$APP" MANAGE_EXTERNAL_STORAGE allow || true
+
+run_suite main 35m "$ARG.package=$PKG" "$ARG.notClass=$PKG.tests.AudioPlaybackTest"
+MAIN_RC=$?
+if [[ "${RUN_AUDIO_TEST:-false}" == "true" ]]; then
+    run_suite audio 10m "$ARG.class=$PKG.tests.AudioPlaybackTest"
+else
+    AUDIO_NOTE="TC-004 AudioPlaybackTest was not run: it hangs the instrumentation, see docs/FINDINGS.md."
+    echo "$AUDIO_NOTE"
+fi
+
+# Kaspresso screenshots, view dumps, logcat and video per test. Their location depends on the Kaspresso version
+# and API level, so pull every known place; missing ones are not an error.
+mkdir -p "$OUT/device"
+adb pull /sdcard/Documents "$OUT/device/Documents" >/dev/null 2>&1 || true
+adb pull /sdcard/googletest "$OUT/device/googletest" >/dev/null 2>&1 || true
+
+kill "$LOGCAT_PID" 2>/dev/null || true
+python3 "$ROOT/scripts/junit_summary.py" "$OUT" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+[[ -n "${AUDIO_NOTE:-}" ]] && echo -e "\n$AUDIO_NOTE" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+exit "$MAIN_RC"

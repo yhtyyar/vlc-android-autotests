@@ -1,6 +1,7 @@
 # vlc-android-autotests
 
 [![CI](https://github.com/yhtyyar/vlc-android-autotests/actions/workflows/ci.yml/badge.svg)](https://github.com/yhtyyar/vlc-android-autotests/actions/workflows/ci.yml)
+[![Emulator](https://github.com/yhtyyar/vlc-android-autotests/actions/workflows/emulator.yml/badge.svg)](https://github.com/yhtyyar/vlc-android-autotests/actions/workflows/emulator.yml)
 
 UI autotests for [VLC for Android](https://code.videolan.org/videolan/vlc-android), written by me in Kotlin on
 [Kaspresso](https://github.com/KasperskyLab/Kaspresso) (Espresso / UiAutomator / Kakao). The suite is written as
@@ -40,6 +41,8 @@ patches/build.gradle.patch       adds Kaspresso / Allure dependencies to applica
 scripts/apply.sh                 fetches pinned upstream, applies the patch, copies tests, generates media
 scripts/gen_media.sh             ffmpeg: 640x360 test-pattern video, two sine-tone mp3 files (no third-party media)
 scripts/run_with_recording.sh    runs tests on a connected device with screenrecord and Allure results pull
+scripts/ci_emulator_tests.sh     CI: runs the suite on the booted emulator, collects JUnit XML, logcat, screenshots
+scripts/junit_summary.py         CI: JUnit XML -> Markdown table for the job summary
 docs/FINDINGS.md                 what I found in VLC and in the test setup while writing the suite
 ```
 
@@ -58,7 +61,7 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
 # compile only, no device needed
 gradle :application:app:compileDebugAndroidTestKotlin
 
-# run on a connected device (the app needs libvlc native libraries, see below)
+# run on a connected device or emulator (debug build: prebuilt libvlc from Maven, no native build)
 gradle :application:app:connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.package=org.videolan.vlc.kaspresso
 ```
@@ -68,19 +71,55 @@ the package filter above runs only this suite.
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`) on every push and PR: checks out the pinned upstream, applies the tests and
-runs `:application:app:compileDebugAndroidTestKotlin`.
+Two GitHub Actions workflows, both on the pinned upstream with the tests applied by `scripts/apply.sh`:
 
-**What CI does not do:** it does not run the tests. Running them needs the libvlc native libraries (a full native build
-of VLC, hours of work), so CI uses only the libvlcjni Java sources to compile. An emulator job exists as a manual
-`workflow_dispatch` option, but it is experimental: the same job failed in my fork, and I have not got a green emulator
-run in CI. The tests were run by hand on a local emulator (API 35), where individual scenarios passed; a full green
-run of all nine in one go is not demonstrated.
+- **CI** (`ci.yml`), every push and PR: `:application:app:compileDebugAndroidTestKotlin`.
+- **Emulator** (`emulator.yml`), on push to `main` when tests, scripts, the patch or the workflow change, and
+  manually: builds the `debug` APK and the androidTest APK, boots an API 30 x86_64 emulator (Google APIs image,
+  Pixel 5 profile, KVM, cached AVD snapshot) on `ubuntu-24.04` and runs `org.videolan.vlc.kaspresso` with
+  `connectedDebugAndroidTest` (`scripts/ci_emulator_tests.sh`). About 13 minutes end to end, of which ~8 on the
+  emulator.
+
+No native build is needed: upstream's `debug` build type takes prebuilt `org.videolan.android:libvlc-all` and
+`medialibrary-all` from Maven (`dev` is the one that uses a local libvlcjni build).
+
+Result of the last emulator run on the branch that added it
+([run 50517605558](https://github.com/yhtyyar/vlc-android-autotests/actions/runs/50517605558)):
+
+| ID | Test | Result in CI |
+|---|---|---|
+| TC-001 | `AppLaunchTest` | passed |
+| TC-002 | `NavigationTest` | passed |
+| TC-003 | `VideoPlaybackTest` | passed |
+| TC-004 | `AudioPlaybackTest` | **not run**: hangs the instrumentation, see below |
+| TC-005 | `SearchTest` | passed |
+| TC-006 | `MoreMenuTest` | passed |
+| TC-007 | `SettingsTest` | passed |
+| TC-008 | `FileBrowserTest` | passed |
+| TC-009 | `NetworkStreamTest` | passed |
+
+8 of 9 pass on one device configuration; that is one green run plus one earlier run where the same seven
+non-playback tests passed, not a flakiness statistic.
+
+Artifacts of every run (`emulator-test-results`, 14 days): JUnit XML, the Gradle HTML report, full logcat, and
+Kaspresso's per-test screenshots (each step and the failure point), video and view-hierarchy dumps. The job
+summary has a pass/fail/skip table.
+
+**What CI does not do:**
+
+- Run `AudioPlaybackTest` by default. With real media on the emulator it reproduced the hang from
+  `docs/FINDINGS.md`; the manual `audio` input runs it separately with a 10-minute limit, without affecting the job
+  result.
+- Check that video frames are decoded: the emulator uses software rendering, and the player surface is blank in
+  screenshots. `VideoPlaybackTest` checks the player controls and their state, not the picture.
+- Produce Allure results: on API 30 Kaspresso logs `Could not create Allure results directory`. Kaspresso's own
+  screenshots and logs are collected instead.
+- Test other API levels, screen sizes, Android TV or physical devices.
 
 ## Known limitations
 
-- `AudioPlaybackTest` (TC-004) has hung the instrumentation process in libvlc's decoder on my emulator; see
-  `docs/FINDINGS.md`.
+- `AudioPlaybackTest` (TC-004) hangs the instrumentation process, on my local emulator and on the CI emulator; it
+  is excluded from the default CI run. See `docs/FINDINGS.md`.
 - Playback tests depend on timing (HUD auto-hide, rescan after pushing media) and use `flakySafely` and `Assume`
   to skip rather than fail when the fixture is not indexed in time.
 - Test descriptions and some comments are in Russian.

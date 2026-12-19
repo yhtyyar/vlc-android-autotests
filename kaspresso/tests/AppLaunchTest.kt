@@ -110,9 +110,17 @@ class AppLaunchTest : KaspressoUITest() {
             // Не предполагаем, что Video — активный таб: приложение помнит последний
             // открытый таб (KEY_FRAGMENT_ID) и восстанавливает именно его при запуске, так
             // что дефолт на "Video" не гарантирован. Явно кликаем сами.
+            // На чистой установке (CI-эмулятор) медиатека пуста: грид скрыт, показан empty
+            // state "No media files found". Оба состояния означают, что вкладка открылась.
             MainScreen {
                 videoTab.click()
-                flakySafely { videoGridList.isVisible() }
+                flakySafely {
+                    try {
+                        videoGridList.isVisible()
+                    } catch (e: Throwable) {
+                        videoGridEmptyState.isVisible()
+                    }
+                }
             }
             device.screenshots.take("step6_video_tab_active")
         }

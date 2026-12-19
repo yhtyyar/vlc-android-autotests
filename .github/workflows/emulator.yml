@@ -1,0 +1,128 @@
+name: Emulator
+
+# Runs the Kaspresso suite on an Android emulator (API 30, x86_64, KVM).
+# On push to main when tests or CI change (about 13 min, green on the last run), and manually.
+# Not on pull requests: one emulator run per change is enough for a single-maintainer repo.
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'kaspresso/**'
+      - 'patches/**'
+      - 'scripts/**'
+      - '.github/workflows/emulator.yml'
+  workflow_dispatch:
+    inputs:
+      audio:
+        description: "Also run AudioPlaybackTest (TC-004, known hang, +10 min)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  API_LEVEL: 30
+  EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -camera-front none
+
+jobs:
+  emulator:
+    name: Kaspresso suite on emulator
+    # Pinned: ubuntu-latest moved to 26.04; KVM and the emulator are verified on 24.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v4
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+          # By default only the default branch writes the Gradle cache; manual and scheduled runs
+          # would then download every dependency again (Maven Central answered 429 on one run).
+          cache-read-only: false
+
+      - name: Apply tests onto pinned upstream VLC for Android
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          scripts/apply.sh
+          echo "sdk.dir=$ANDROID_HOME" > upstream/local.properties
+
+      # The debug build type takes prebuilt libvlc / medialibrary from Maven (org.videolan.android:*-all),
+      # so no native build is needed. Building before the emulator starts keeps emulator time short.
+      - name: Build debug APK and androidTest APK
+        working-directory: upstream
+        run: gradle :application:app:assembleDebug :application:app:assembleDebugAndroidTest --console=plain
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # restore + explicit save: a plain actions/cache does not save when a later step fails.
+      - name: Restore AVD cache
+        uses: actions/cache/restore@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-${{ env.API_LEVEL }}-x86_64-google_apis-pixel_5-v1
+
+      - name: Create AVD snapshot
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          ram-size: 3072M
+          disk-size: 4096M
+          force-avd-creation: false
+          emulator-options: ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: echo "AVD snapshot created"
+
+      - name: Save AVD cache
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: ${{ steps.avd-cache.outputs.cache-primary-key }}
+
+      - name: Run org.videolan.vlc.kaspresso on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          ram-size: 3072M
+          disk-size: 4096M
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: true
+          script: scripts/ci_emulator_tests.sh
+        env:
+          RUN_AUDIO_TEST: ${{ inputs.audio || false }}
+
+      - name: Upload test results, logcat and device artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-test-results
+          path: ci-artifacts/
+          if-no-files-found: warn
+          retention-days: 14

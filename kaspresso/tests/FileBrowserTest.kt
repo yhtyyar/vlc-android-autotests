@@ -67,7 +67,7 @@ class FileBrowserTest : KaspressoUITest() {
 
         step("ШАГ 3: Клик по Local storage") {
             MainBrowserScreen {
-                localEntry.click()
+                openFirstStorage()
                 Thread.sleep(2000)
             }
             device.screenshots.take("browser_step3_local_storage_opened")

@@ -1,29 +1,27 @@
 package org.videolan.vlc.kaspresso.utils
 
+import android.content.ContentValues
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import androidx.annotation.RequiresApi
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import org.videolan.medialibrary.interfaces.Medialibrary
 import java.io.File
 
 /**
- * Pushes small, real, checked-in sample media (application/app/src/androidTest/assets/media/)
- * onto the device so playback tests exercise real content instead of skipping via Assume.
- *
- * Reads the bundled assets via `InstrumentationRegistry.getInstrumentation().context` (the
- * androidTest APK's own context) — only it has these assets. Confirmed for real on a
- * Pixel_7a/API 35 emulator: that same context's `getExternalFilesDir(null)` returns null (its
- * per-package external storage sandbox isn't provisioned, likely because the test APK is never
- * "launched" as an app in its own right), and `File(null, name)` silently falls back to a
- * relative path resolving under `/`, which is read-only (EROFS) — so the local staging copy uses
- * `targetContext` (the app under test) instead, which is guaranteed to have one since it's the
- * app actively running throughout the test. A shell `cp` (shell UID bypasses scoped-storage
- * sandboxing) then moves it somewhere VLC's medialibrary scans.
+ * Puts the generated sample media (application/app/src/androidTest/assets/media/, see
+ * scripts/gen_media.sh) into /sdcard/Download/kaspresso_test_media so playback tests exercise
+ * real content instead of skipping via Assume. Assets are read through the androidTest APK's
+ * own context (only it has them); see [pushAsset] for how the file reaches shared storage.
  */
 object TestMediaProvider {
 
     private const val ASSET_DIR = "media"
     // Use /sdcard/Download — always world-readable and scanned by MediaStore / VLC medialibrary.
-    private const val DEVICE_DIR = "/sdcard/Download/kaspresso_test_media"
+    private const val SUBDIR = "kaspresso_test_media"
+    private const val DEVICE_DIR = "/sdcard/Download/$SUBDIR"
 
     fun pushVideo(): File = pushAsset("sample_video.mp4")
 
@@ -31,22 +29,70 @@ object TestMediaProvider {
     fun pushAudio(): List<File> = listOf(pushAsset("sample_audio.mp3"), pushAsset("sample_audio_2.mp3"))
 
     /**
-     * Forces a medialibrary rescan and blocks until it finishes (bounded — a full rescan walks
-     * the whole device storage, and on a long-lived device/emulator that's accumulated many prior
-     * Kaspresso test-run artifacts under /storage/emulated/0/Documents/, that walk has been
-     * observed taking minutes; a fresh CI emulator doesn't have this problem, but this bound keeps
-     * a slow scan from ever hanging the whole suite the way an unbounded wait did here).
+     * Asks the media library to look for new files (reload = discovery of all entry points) and
+     * blocks until it is idle again, bounded by [maxWaitMs] (on a long-lived device with many
+     * Kaspresso artifacts under Documents/ the walk has taken minutes).
+     *
+     * forceRescan() was used before: it re-parses media already in the database and does not
+     * discover new files — on the CI emulator a freshly written sample_video was never indexed.
+     * The request is asynchronous, so first wait briefly for the library to report it is working.
      */
     fun rescanAndAwait(maxWaitMs: Long = 30_000) {
         val medialibrary = Medialibrary.getInstance()
-        medialibrary.forceRescan()
-        val deadline = System.currentTimeMillis() + maxWaitMs
-        while (medialibrary.isWorking && System.currentTimeMillis() < deadline) {
+        medialibrary.reload()
+        val start = System.currentTimeMillis()
+        while (!medialibrary.isWorking && System.currentTimeMillis() - start < 3_000) {
+            Thread.sleep(100)
+        }
+        while (medialibrary.isWorking && System.currentTimeMillis() - start < maxWaitMs) {
             Thread.sleep(200)
         }
     }
 
+    /**
+     * Android 10+: the file is written through MediaStore from the app process (the instrumentation
+     * runs inside VLC's process), so VLC owns it and can read it under scoped storage.
+     * The earlier shell `cp` from Android/data/<pkg>/files silently failed on the API 30 CI emulator:
+     * shell cannot read other apps' Android/data there, and MediaProvider logged AccessDeniedException
+     * for the target, so the playback tests were skipped with "not in the media library".
+     */
     private fun pushAsset(assetName: String): File {
+        val target = File(DEVICE_DIR, assetName)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) writeViaMediaStore(assetName) else copyViaShell(assetName)
+        check(target.exists() && target.length() > 0) { "Test media was not written: $target" }
+        return target
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun writeViaMediaStore(assetName: String) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val resolver = instrumentation.targetContext.contentResolver
+        val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val relativePath = "${Environment.DIRECTORY_DOWNLOADS}/$SUBDIR/"
+
+        // A copy left by an earlier run would make MediaStore save the new one as "name (1).ext",
+        // and the tests look the file up by its exact name.
+        UiDevice.getInstance(instrumentation).executeShellCommand("rm -f $DEVICE_DIR/$assetName")
+        resolver.delete(
+            collection,
+            "${MediaStore.MediaColumns.RELATIVE_PATH}=? AND ${MediaStore.MediaColumns.DISPLAY_NAME}=?",
+            arrayOf(relativePath, assetName)
+        )
+
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, assetName)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val uri = checkNotNull(resolver.insert(collection, values)) { "MediaStore insert failed for $assetName" }
+        checkNotNull(resolver.openOutputStream(uri)) { "Cannot open $uri" }.use { output ->
+            instrumentation.context.assets.open("$ASSET_DIR/$assetName").use { it.copyTo(output) }
+        }
+        resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+    }
+
+    /** Android 9 and older: stage in the app's external dir, then shell `cp` into Download. */
+    private fun copyViaShell(assetName: String) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val device = UiDevice.getInstance(instrumentation)
 
@@ -60,6 +106,5 @@ object TestMediaProvider {
         device.executeShellCommand("cp ${localCopy.absolutePath} $devicePath")
         // Trigger MediaStore scan so the file is visible to the medialibrary immediately.
         device.executeShellCommand("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$devicePath")
-        return File(devicePath)
     }
 }
