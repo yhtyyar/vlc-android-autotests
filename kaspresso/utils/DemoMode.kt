@@ -19,12 +19,19 @@ object DemoMode {
     val enabled: Boolean
         get() = InstrumentationRegistry.getArguments().getString("demoMode") == "true"
 
+    private const val LONG_PRESS_TIMEOUT_MS = 2000
+    private const val DEFAULT_LONG_PRESS_TIMEOUT_MS = 400
+
     private val settings = listOf("window_animation_scale", "transition_animation_scale", "animator_duration_scale")
 
     /** Animations: 1.0 in demo mode, 0 otherwise. Touches and pointer trail only in demo mode. */
     fun apply(device: UiDevice) {
         val scale = if (enabled) "1.0" else "0"
         settings.forEach { device.executeShellCommand("settings put global $it $scale") }
+        // Espresso turns a tap into a long press when the main thread "oversleeps" the long-press timeout
+        // ("MotionEvents: Overslept and turned a tap into a long press" in logcat, seen on a loaded CI
+        // emulator: a card click entered selection mode instead of opening the folder). Stretch the timeout.
+        if (!enabled) device.executeShellCommand("settings put secure long_press_timeout $LONG_PRESS_TIMEOUT_MS")
         if (enabled) {
             device.executeShellCommand("settings put system screen_brightness 255")
             device.executeShellCommand("settings put system show_touches 1")
@@ -33,6 +40,7 @@ object DemoMode {
     }
 
     fun restore(device: UiDevice) {
+        device.executeShellCommand("settings put secure long_press_timeout $DEFAULT_LONG_PRESS_TIMEOUT_MS")
         if (!enabled) return
         device.executeShellCommand("settings put system show_touches 0")
         device.executeShellCommand("settings put system pointer_location 0")

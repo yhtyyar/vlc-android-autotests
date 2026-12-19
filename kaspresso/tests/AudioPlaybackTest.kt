@@ -112,6 +112,11 @@ class AudioPlaybackTest : KaspressoUITest() {
             device.screenshots.take("audio_step2_player_opening")
         }
 
+        step("ШАГ 2b: Развернуть мини-плеер") {
+            flakySafely(timeoutMs = 10000) { AudioPlayerScreen.expandPlayer() }
+            device.screenshots.take("audio_step2b_player_expanded")
+        }
+
         step("ШАГ 3: Проверка элементов аудио-плеера") {
             flakySafely(timeoutMs = 10000) {
                 AudioPlayerScreen {

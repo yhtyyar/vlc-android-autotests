@@ -1,7 +1,7 @@
 name: Emulator
 
 # Runs the Kaspresso suite on an Android emulator (API 30, x86_64, KVM).
-# On push to main when tests or CI change (about 13 min, green on the last run), and manually.
+# On push to main when tests or CI change , and manually.
 # Not on pull requests: one emulator run per change is enough for a single-maintainer repo.
 on:
   push:
@@ -12,11 +12,6 @@ on:
       - 'scripts/**'
       - '.github/workflows/emulator.yml'
   workflow_dispatch:
-    inputs:
-      audio:
-        description: "Also run AudioPlaybackTest (TC-004, known hang, +10 min)"
-        type: boolean
-        default: false
 
 concurrency:
   group: emulator-${{ github.ref }}
@@ -115,8 +110,6 @@ jobs:
           emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
           disable-animations: true
           script: scripts/ci_emulator_tests.sh
-        env:
-          RUN_AUDIO_TEST: ${{ inputs.audio || false }}
 
       - name: Upload test results, logcat and device artifacts
         if: always()

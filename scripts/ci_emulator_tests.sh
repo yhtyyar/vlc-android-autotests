@@ -5,9 +5,7 @@
 #
 # Usage: scripts/ci_emulator_tests.sh
 # Output: ./ci-artifacts (JUnit XML, Gradle HTML report, logcat, Kaspresso screenshots / video / view dumps from the device).
-# Exit code: the result of the main suite. AudioPlaybackTest (TC-004) is excluded from it: it hangs the
-# instrumentation (docs/FINDINGS.md). RUN_AUDIO_TEST=true runs it separately with a 10 min limit; its
-# result is reported but does not change the exit code.
+# Exit code: the result of the suite (all tests in the package, including AudioPlaybackTest / TC-004).
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -73,14 +71,8 @@ run_suite() {
 gradle -p "$UP" :application:app:installDebug --console=plain -q
 adb shell appops set --uid "$APP" MANAGE_EXTERNAL_STORAGE allow || true
 
-run_suite main 35m "$ARG.package=$PKG" "$ARG.notClass=$PKG.tests.AudioPlaybackTest"
+run_suite main 35m "$ARG.package=$PKG"
 MAIN_RC=$?
-if [[ "${RUN_AUDIO_TEST:-false}" == "true" ]]; then
-    run_suite audio 10m "$ARG.class=$PKG.tests.AudioPlaybackTest"
-else
-    AUDIO_NOTE="TC-004 AudioPlaybackTest was not run: it hangs the instrumentation, see docs/FINDINGS.md."
-    echo "$AUDIO_NOTE"
-fi
 
 # Kaspresso screenshots, view dumps, logcat and video per test. Their location depends on the Kaspresso version
 # and API level, so pull every known place; missing ones are not an error.
@@ -92,5 +84,4 @@ kill "$LOGCAT_PID" 2>/dev/null || true
 grep -a "MainLooperWatchdog" "$OUT/logcat.txt" > "$OUT/main-looper-watchdog.txt" 2>/dev/null || true
 [[ -s "$OUT/main-looper-watchdog.txt" ]] || rm -f "$OUT/main-looper-watchdog.txt"
 python3 "$ROOT/scripts/junit_summary.py" "$OUT" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
-[[ -n "${AUDIO_NOTE:-}" ]] && echo -e "\n$AUDIO_NOTE" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 exit "$MAIN_RC"
