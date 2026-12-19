@@ -26,15 +26,35 @@ adb logcat -c || true
 adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
 LOGCAT_PID=$!
 
+# Hang evidence: every 2 min while a suite runs, record what the app process is doing (per-thread CPU,
+# the top activity). Cheap, read-only. The in-app MainLooperWatchdog logs the main looper queue and
+# thread stacks to logcat (tag MainLooperWatchdog) once a test runs longer than 90 s.
+snapshot_loop() {
+    local dir=$1 i=0 pid
+    while sleep 120; do
+        i=$((i + 1))
+        pid=$(adb shell pidof "$APP" | tr -d '\r')
+        {
+            echo "== snapshot $i, $(date -u +%T), app pid: ${pid:-none} =="
+            [[ -n "$pid" ]] && adb shell top -b -H -n 1 -p "$pid" | head -25
+            adb shell dumpsys activity top | head -40
+        } > "$dir/snapshot-$i.txt" 2>&1
+    done
+}
+
 # run_suite <name> <time limit> <gradle args...>
 run_suite() {
     local name=$1 limit=$2
     shift 2
     echo "::group::$name"
     rm -rf "$RESULTS" "$REPORTS"
+    mkdir -p "$OUT/$name"
+    snapshot_loop "$OUT/$name" &
+    local snap_pid=$!
     timeout --kill-after=30s "$limit" gradle -p "$UP" :application:app:connectedDebugAndroidTest \
         --console=plain -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true "$@"
     local rc=$?
+    kill "$snap_pid" 2>/dev/null || true
     echo "::endgroup::"
     if [[ $rc -eq 124 || $rc -eq 137 ]]; then
         echo "::error::$name: killed after $limit (hang)"
@@ -69,6 +89,8 @@ adb pull /sdcard/Documents "$OUT/device/Documents" >/dev/null 2>&1 || true
 adb pull /sdcard/googletest "$OUT/device/googletest" >/dev/null 2>&1 || true
 
 kill "$LOGCAT_PID" 2>/dev/null || true
+grep -a "MainLooperWatchdog" "$OUT/logcat.txt" > "$OUT/main-looper-watchdog.txt" 2>/dev/null || true
+[[ -s "$OUT/main-looper-watchdog.txt" ]] || rm -f "$OUT/main-looper-watchdog.txt"
 python3 "$ROOT/scripts/junit_summary.py" "$OUT" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 [[ -n "${AUDIO_NOTE:-}" ]] && echo -e "\n$AUDIO_NOTE" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 exit "$MAIN_RC"

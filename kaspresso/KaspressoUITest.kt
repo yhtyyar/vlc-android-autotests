@@ -23,6 +23,7 @@ import org.videolan.tools.Settings
 import org.videolan.tools.putSingle
 import org.videolan.vlc.gui.MainActivity
 import org.videolan.vlc.kaspresso.utils.DemoMode
+import org.videolan.vlc.kaspresso.utils.MainLooperWatchdog
 import org.videolan.vlc.util.TestCoroutineContextProvider
 import java.util.concurrent.TimeUnit
 
@@ -97,6 +98,8 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
 
     protected val context = ApplicationProvider.getApplicationContext<android.content.Context>()
 
+    private var watchdog: MainLooperWatchdog? = null
+
     private val wakeLock: PowerManager.WakeLock by lazy {
         val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as PowerManager
         pm.newWakeLock(
@@ -109,6 +112,7 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
 
     @Before
     fun baseSetUp() {
+        watchdog = MainLooperWatchdog(javaClass.simpleName).also { it.start() }
         // Таймауты для ожидания — щедрые, т.к. мы не гонимся за скоростью
         IdlingPolicies.setMasterPolicyTimeout(3, TimeUnit.MINUTES)
         IdlingPolicies.setIdlingResourceTimeout(3, TimeUnit.MINUTES)
@@ -134,6 +138,7 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
 
     @After
     fun baseTearDown() {
+        watchdog?.stop()
         @Suppress("DEPRECATION")
         if (wakeLock.isHeld) {
             wakeLock.release()

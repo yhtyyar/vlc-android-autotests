@@ -15,7 +15,6 @@ import io.qameta.allure.kotlin.SeverityLevel
 import io.qameta.allure.kotlin.Story
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.startsWith
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.videolan.medialibrary.interfaces.Medialibrary
@@ -84,7 +83,7 @@ class AudioPlaybackTest : KaspressoUITest() {
             val hasAudio = Medialibrary.getInstance()
                 .getPagedAudio(Medialibrary.SORT_DEFAULT, false, true, false, 1, 0)
                 .isNotEmpty()
-            assumeTrue("Нет аудио в медиабиблиотеке — тест пропущен", hasAudio)
+            check(hasAudio) { "No audio in the media library after rescan: the pushed sample tracks were not indexed" }
 
             // Тот же класс диалога, что ломал VideoPlaybackTest — "New external storage
             // detected" может модально перекрыть список прямо перед кликом.
