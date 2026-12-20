@@ -8,8 +8,10 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import androidx.test.runner.AndroidJUnit4
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiSelector
+import androidx.test.uiautomator.Until
 import com.kaspersky.kaspresso.testcases.api.testcase.TestCase
 import org.junit.After
 import org.junit.Before
@@ -25,6 +27,7 @@ import org.videolan.vlc.gui.MainActivity
 import org.videolan.vlc.kaspresso.utils.MainLooperWatchdog
 import org.videolan.vlc.util.TestCoroutineContextProvider
 import java.util.concurrent.TimeUnit
+import java.util.regex.Pattern
 
 /**
  * Базовый класс для всех Kaspresso UI-тестов VLC Android.
@@ -200,8 +203,8 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
         }
         device.waitForIdle(3000)
 
-        // ШАГ 4: Ожидание загрузки главного экрана VLC
-        Thread.sleep(3000)
+        // ШАГ 4: Ожидание загрузки главного экрана VLC (до появления вкладки Video, не по таймеру)
+        device.wait(Until.hasObject(By.res(Pattern.compile(".*navigation_bar_item_large_label_view")).text("Video")), 15_000)
 
         // ШАГ 5: Проверка что табы навигации видны
         val videoTab = device.findObject(
@@ -266,20 +269,12 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
      */
     protected fun dismissTransientDialogsIfPresent(maxAttempts: Int = 5) {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val dialogButton = By.clazz("android.widget.Button").text(Pattern.compile("SKIP|NO")).enabled(true)
         repeat(maxAttempts) {
-            val skip = device.findObject(UiSelector().text("SKIP").className("android.widget.Button"))
-            if (skip != null && skip.exists() && skip.isEnabled) {
-                skip.click()
-                device.waitForIdle(1500)
-                return@repeat
-            }
-            val no = device.findObject(UiSelector().text("NO").className("android.widget.Button"))
-            if (no != null && no.exists() && no.isEnabled) {
-                no.click()
-                device.waitForIdle(1500)
-                return@repeat
-            }
-            Thread.sleep(400)
+            // A dialog can appear a moment after the screen is ready: wait for one briefly, none in time means none.
+            val button = device.wait(Until.findObject(dialogButton), 1_500) ?: return
+            button.click()
+            device.waitForIdle(1500)
         }
     }
 

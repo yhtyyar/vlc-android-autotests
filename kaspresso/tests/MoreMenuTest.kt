@@ -11,6 +11,7 @@ import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.MainScreen
 import org.videolan.vlc.kaspresso.screens.MoreScreen
 import org.videolan.vlc.kaspresso.screens.NetworkStreamScreen
+import org.videolan.vlc.kaspresso.screens.SettingsScreen
 
 /**
  * Тест-кейс: Меню "More" (Больше)
@@ -55,16 +56,17 @@ class MoreMenuTest : KaspressoUITest() {
         step("ШАГ 1: Перейти на вкладку More") {
             MainScreen {
                 moreTab.click()
-                Thread.sleep(1000)
             }
             device.screenshots.take("more_step1_more_tab")
         }
 
         step("ШАГ 2: Проверка видимости всех элементов") {
             MoreScreen {
-                settingsButton.isVisible()
-                aboutButton.isVisible()
-                streamsEntry.isVisible()
+                flakySafely {
+                    settingsButton.isVisible()
+                    aboutButton.isVisible()
+                    streamsEntry.isVisible()
+                }
                 // historyEntry сюда намеренно не входит: MoreFragment.kt скрывает секцию
                 // History (historyEntry.setGone()), когда история воспроизведения пуста —
                 // это легитимное поведение приложения, а не то, что этот тест должен
@@ -78,24 +80,24 @@ class MoreMenuTest : KaspressoUITest() {
         step("ШАГ 3: Открыть раздел Streams") {
             MoreScreen {
                 streamsActionButton.click()
-                Thread.sleep(2000)
             }
             device.screenshots.take("more_step3_streams_opened")
         }
 
         step("ШАГ 4: Проверка экрана сетевых потоков") {
             NetworkStreamScreen {
-                urlInputLayout.isVisible()
-                playButton.isVisible()
+                flakySafely {
+                    urlInputLayout.isVisible()
+                    playButton.isVisible()
+                }
             }
             device.screenshots.take("more_step4_stream_screen")
         }
 
         step("ШАГ 5: Нажать Back — вернуться к меню More") {
             androidx.test.espresso.Espresso.pressBack()
-            Thread.sleep(1500)
             MoreScreen {
-                settingsButton.isVisible()
+                flakySafely { settingsButton.isVisible() }
             }
             device.screenshots.take("more_step5_back_to_more")
         }
@@ -103,16 +105,17 @@ class MoreMenuTest : KaspressoUITest() {
         step("ШАГ 6: Открыть Settings") {
             MoreScreen {
                 settingsButton.click()
-                Thread.sleep(2000)
+            }
+            SettingsScreen {
+                flakySafely { preferencesList.isVisible() }
             }
             device.screenshots.take("more_step6_settings_opened")
         }
 
         step("ШАГ 7: Нажать Back — вернуться к меню More") {
             androidx.test.espresso.Espresso.pressBack()
-            Thread.sleep(1500)
             MoreScreen {
-                settingsButton.isVisible()
+                flakySafely { settingsButton.isVisible() }
             }
             device.screenshots.take("more_step7_back_to_more")
         }
@@ -120,7 +123,6 @@ class MoreMenuTest : KaspressoUITest() {
         step("ШАГ 8: Вернуться на вкладку Video") {
             MainScreen {
                 videoTab.click()
-                Thread.sleep(1000)
             }
             device.screenshots.take("more_step8_back_to_video")
         }

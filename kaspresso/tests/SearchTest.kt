@@ -2,6 +2,9 @@ package org.videolan.vlc.kaspresso.tests
 
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.typeText
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import io.qameta.allure.kotlin.Description
 import io.qameta.allure.kotlin.Epic
@@ -13,6 +16,7 @@ import org.junit.Test
 import org.videolan.vlc.R
 import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.MainScreen
+import org.videolan.vlc.kaspresso.utils.awaitUi
 
 /**
  * Тест-кейс: Поиск медиафайлов через поисковую строку
@@ -52,7 +56,6 @@ class SearchTest : KaspressoUITest() {
         step("ШАГ 1: Убедиться что находимся на вкладке Video") {
             MainScreen {
                 videoTab.click()
-                Thread.sleep(500)
             }
             device.screenshots.take("search_step1_video_tab")
         }
@@ -61,22 +64,25 @@ class SearchTest : KaspressoUITest() {
             MainScreen {
                 flakySafely { searchButton.isVisible() }
                 searchButton.click()
-                Thread.sleep(1000)
             }
             device.screenshots.take("search_step2_search_opened")
         }
 
         step("ШАГ 3: Ввод поискового запроса") {
-            // SearchAutoComplete — поле ввода внутри SearchView
+            // SearchAutoComplete: the input field inside the SearchView
+            awaitUi("the search field is shown") {
+                onView(withId(androidx.appcompat.R.id.search_src_text)).check(matches(isDisplayed()))
+            }
             onView(withId(androidx.appcompat.R.id.search_src_text))
                 .perform(typeText("sample"))
-            Thread.sleep(1500) // Ждём debounce поиска
+            awaitUi("the search field holds the query") {
+                onView(withId(androidx.appcompat.R.id.search_src_text)).check(matches(withText("sample")))
+            }
             device.screenshots.take("search_step3_query_typed")
         }
 
         step("ШАГ 4: Нажать Back для закрытия поиска") {
             androidx.test.espresso.Espresso.pressBack()
-            Thread.sleep(1000)
             device.screenshots.take("search_step4_search_closed")
         }
 

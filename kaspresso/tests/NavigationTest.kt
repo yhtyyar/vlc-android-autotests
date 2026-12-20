@@ -54,7 +54,6 @@ class NavigationTest : KaspressoUITest() {
         step("TAB: Video — проверить что отображается контент") {
             MainScreen {
                 videoTab.click()
-                Thread.sleep(1000) // Ждём анимацию переключения
                 flakySafely { videoGridList.isVisible() }
             }
             device.screenshots.take("nav_video_tab")
@@ -64,7 +63,6 @@ class NavigationTest : KaspressoUITest() {
         step("TAB: Audio — переключиться и проверить контент") {
             MainScreen {
                 audioTab.click()
-                Thread.sleep(1000) // Ждём анимацию переключения
                 flakySafely { audioList.isVisible() }
             }
             device.screenshots.take("nav_audio_tab")
@@ -74,7 +72,6 @@ class NavigationTest : KaspressoUITest() {
         step("TAB: Browse — переключиться и проверить контент") {
             MainScreen {
                 directoriesTab.click()
-                Thread.sleep(1000) // Ждём анимацию переключения
                 flakySafely { fragmentPlaceholder.isVisible() }
             }
             device.screenshots.take("nav_browse_tab")
@@ -84,7 +81,6 @@ class NavigationTest : KaspressoUITest() {
         step("TAB: Playlists — переключиться и проверить контент") {
             MainScreen {
                 playlistsTab.click()
-                Thread.sleep(1000) // Ждём анимацию переключения
                 flakySafely { fragmentPlaceholder.isVisible() }
             }
             device.screenshots.take("nav_playlists_tab")
@@ -94,7 +90,6 @@ class NavigationTest : KaspressoUITest() {
         step("TAB: More — переключиться и проверить контент") {
             MainScreen {
                 moreTab.click()
-                Thread.sleep(1000) // Ждём анимацию переключения
                 // На More нет стандартного RecyclerView — проверяем что placeholder виден
                 flakySafely { fragmentPlaceholder.isVisible() }
             }
@@ -105,7 +100,6 @@ class NavigationTest : KaspressoUITest() {
         step("TAB: Вернуться на Video — проверить что контент восстановился") {
             MainScreen {
                 videoTab.click()
-                Thread.sleep(1000) // Ждём анимацию переключения
                 flakySafely { videoGridList.isVisible() }
             }
             device.screenshots.take("nav_back_to_video_tab")

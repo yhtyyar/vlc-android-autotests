@@ -51,16 +51,17 @@ class FileBrowserTest : KaspressoUITest() {
         step("ШАГ 1: Перейти на вкладку Browse") {
             MainScreen {
                 directoriesTab.click()
-                Thread.sleep(1000)
             }
             device.screenshots.take("browser_step1_browse_tab")
         }
 
         step("ШАГ 2: Проверить что видны все секции корневого экрана") {
             MainBrowserScreen {
-                favoritesEntry.isVisible()
-                localEntry.isVisible()
-                networkEntry.isVisible()
+                flakySafely {
+                    favoritesEntry.isVisible()
+                    localEntry.isVisible()
+                    networkEntry.isVisible()
+                }
             }
             device.screenshots.take("browser_step2_root_sections")
         }
@@ -68,7 +69,6 @@ class FileBrowserTest : KaspressoUITest() {
         step("ШАГ 3: Клик по Local storage") {
             MainBrowserScreen {
                 openFirstStorage()
-                Thread.sleep(2000)
             }
             device.screenshots.take("browser_step3_local_storage_opened")
         }
@@ -90,9 +90,8 @@ class FileBrowserTest : KaspressoUITest() {
 
         step("ШАГ 5: Нажать Back — вернуться к корневому экрану браузера") {
             androidx.test.espresso.Espresso.pressBack()
-            Thread.sleep(1500)
             MainBrowserScreen {
-                localEntry.isVisible()
+                flakySafely { localEntry.isVisible() }
             }
             device.screenshots.take("browser_step5_back_to_root")
         }
@@ -100,7 +99,6 @@ class FileBrowserTest : KaspressoUITest() {
         step("ШАГ 6: Вернуться на вкладку Video") {
             MainScreen {
                 videoTab.click()
-                Thread.sleep(1000)
             }
             device.screenshots.take("browser_step6_back_to_video")
         }

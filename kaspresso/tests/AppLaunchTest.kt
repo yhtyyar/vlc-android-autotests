@@ -82,8 +82,13 @@ class AppLaunchTest : KaspressoUITest() {
         }
 
         step("ШАГ 4: Ожидание загрузки главного экрана") {
-            // Даём время на анимацию запуска — мы не торопимся
-            Thread.sleep(3000)
+            // Wait for the main screen (the Video tab label), not for a fixed time.
+            device.uiDevice.wait(
+                androidx.test.uiautomator.Until.hasObject(
+                    androidx.test.uiautomator.By.res(java.util.regex.Pattern.compile(".*navigation_bar_item_large_label_view")).text("Video")
+                ),
+                15_000
+            )
             // Этот запуск идёт через реальную иконку в лаунчере (StartActivity), а не через
             // ActivityScenarioRule (который запускает MainActivity напрямую и никогда не
             // показывает эти экраны) — поэтому именно здесь может появиться Welcome-визард
