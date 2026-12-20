@@ -156,7 +156,6 @@ class AudioPlaybackTest : KaspressoUITest() {
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 checkNotNull(PlaybackService.instance) { "PlaybackService is not running" }.append(second)
             }
-            flakySafely(timeoutMs = 10000) { AudioPlayerScreen.shuffleButton.isVisible() }
             device.screenshots.take("audio_step3b_two_tracks_queued")
         }
 
@@ -194,6 +193,10 @@ class AudioPlaybackTest : KaspressoUITest() {
 
         step("ШАГ 8: Нажать Shuffle") {
             AudioPlayerScreen {
+                // The player refreshes canShuffle only on a playback-state update (AudioPlayer.doUpdate),
+                // not on append (run 50612936377: still INVISIBLE 10 s after append, "Track: 1 / 2"),
+                // so by now the Pause / Play / Next / Previous steps have updated it.
+                flakySafely(timeoutMs = 10000) { shuffleButton.isVisible() }
                 shuffleButton.click()
                 Thread.sleep(1000)
             }
