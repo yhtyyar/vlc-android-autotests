@@ -84,7 +84,7 @@ No native build is needed: upstream's `debug` build type takes prebuilt `org.vid
 `medialibrary-all` from Maven (`dev` is the one that uses a local libvlcjni build).
 
 Result of the last emulator run on the T1 branch
-(run URL in the PR):
+([run 50647298558](https://github.com/yhtyyar/vlc-android-autotests/actions/runs/50647298558)):
 
 | ID | Test | Result in CI |
 |---|---|---|
@@ -115,10 +115,11 @@ summary has a pass/fail/skip table.
 
 ## Known limitations
 
-- `AudioPlaybackTest` (TC-004) is opt-in. The hang is explained and gone (animations forced on, then an infinite
-  equalizer animator of the playing row on a software-GL emulator; `docs/FINDINGS.md`). It still fails at the
-  Shuffle step: the shuffle button stays hidden until the player's `canShuffle` is refreshed, which happens only
-  on a playback-state update. The plan is to assert on `PlaybackService` state instead of the view (T2).
+- `AudioPlaybackTest` (TC-004) is opt-in. The hang is gone; the cause is only partly explained (forced
+  animations were one cause; why a track left playing slows later tests is not established; see
+  `docs/FINDINGS.md`). It still fails at the Shuffle step: the shuffle button stays hidden until the player's
+  `canShuffle` is refreshed, which happens only on a playback-state update. The plan is to assert on
+  `PlaybackService` state instead of the view (T2).
 - When TC-004 ran before them (runs 50606925668, 50612936377, 50621093093), `FileBrowserTest` (124-132 s) and
   `NavigationTest` (88-100 s) were 3-4x slower than usual; without TC-004 (run 50647298558) they take 28 s and
   25 s. So the residue of a TC-004 session (playback, player UI) still slows the next tests, even with the

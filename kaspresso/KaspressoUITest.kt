@@ -22,7 +22,6 @@ import org.videolan.tools.KEY_SHOW_WHATS_NEW
 import org.videolan.tools.Settings
 import org.videolan.tools.putSingle
 import org.videolan.vlc.gui.MainActivity
-import org.videolan.vlc.kaspresso.utils.DemoMode
 import org.videolan.vlc.kaspresso.utils.MainLooperWatchdog
 import org.videolan.vlc.util.TestCoroutineContextProvider
 import java.util.concurrent.TimeUnit
@@ -126,8 +125,8 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
         // Запускаем медиабиблиотеку (фоновое сканирование медиа)
         context.startMedialibrary(coroutineContextProvider = TestCoroutineContextProvider())
 
-        // Настройка устройства для визуальной наглядности
-        setupDeviceForVisualization()
+        // Экран не гаснет
+        keepScreenOn()
 
         // Пропускаем onboarding если он есть
         skipOnboardingIfPresent()
@@ -143,34 +142,18 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
         if (wakeLock.isHeld) {
             wakeLock.release()
         }
-        restoreDeviceSettings()
     }
 
     /** ======== Device Setup / Visualization ======== */
 
     /**
-     * Visual demo (touches, pointer trail, brightness, animations) only with `-e demoMode true`;
-     * see [DemoMode]. By default this pins the animation scales to 0 and keeps the screen on.
+     * Keeps the screen on. Animation scales, long-press timeout and the optional demo overlays are set
+     * (and restored) by [org.videolan.vlc.kaspresso.utils.DemoMode] from [KaspressoConfig] around each test.
      */
-    private fun setupDeviceForVisualization() {
-        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        try {
-            device.executeShellCommand("settings put system screen_off_timeout 1800000")
-            DemoMode.apply(device)
-        } catch (e: Exception) {
-            println("[KaspressoUITest] Не удалось настроить устройство: ${e.message}")
-        }
+    private fun keepScreenOn() {
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            .executeShellCommand("settings put system screen_off_timeout 1800000")
     }
-
-    private fun restoreDeviceSettings() {
-        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        try {
-            DemoMode.restore(device)
-        } catch (e: Exception) {
-            // the device may have gone away
-        }
-    }
-
 
     /** ======== App Launch Methods ======== */
 

@@ -152,7 +152,8 @@ class AudioPlaybackTest : KaspressoUITest() {
             // "Append" context action does, so Next / Previous / Shuffle have something to act on.
             val second = Medialibrary.getInstance()
                 .getPagedAudio(Medialibrary.SORT_DEFAULT, false, true, false, 10, 0)
-                .first { it.uri.toString().endsWith("sample_audio_2.mp3") }
+                .firstOrNull { it.uri.toString().endsWith("sample_audio_2.mp3") }
+                ?: error("sample_audio_2.mp3 is not indexed in the media library")
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 checkNotNull(PlaybackService.instance) { "PlaybackService is not running" }.append(second)
             }

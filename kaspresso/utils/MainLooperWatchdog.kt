@@ -7,19 +7,14 @@ import android.util.LogPrinter
 /**
  * Evidence collector for "Espresso never gets an idle main thread" hangs (TC-004).
  *
- * While a test runs longer than [firstDumpAfterMs], every [intervalMs] it writes to logcat (tag [TAG]):
+ * While a test runs longer than [FIRST_DUMP_AFTER_MS], every [INTERVAL_MS] it writes to logcat (tag [TAG]):
  *  - the pending message queue of the main looper (target handler, callback, due time of each message):
  *    this names whatever keeps posting work and prevents the idle state;
  *  - the main thread stack and the stacks of all other threads (instrumentation thread: where
  *    Espresso is blocked).
  * Read-only; does not touch the app state. The CI script copies the lines to ci-artifacts.
  */
-class MainLooperWatchdog(
-    private val testName: String,
-    private val firstDumpAfterMs: Long = 90_000,
-    private val intervalMs: Long = 60_000,
-    private val maxDumps: Int = 6,
-) {
+class MainLooperWatchdog(private val testName: String) {
     @Volatile private var running = false
     private var thread: Thread? = null
 
@@ -27,8 +22,8 @@ class MainLooperWatchdog(
         running = true
         thread = Thread({
             var dumps = 0
-            var wait = firstDumpAfterMs
-            while (running && dumps < maxDumps) {
+            var wait = FIRST_DUMP_AFTER_MS
+            while (running && dumps < MAX_DUMPS) {
                 try {
                     Thread.sleep(wait)
                 } catch (e: InterruptedException) {
@@ -36,7 +31,7 @@ class MainLooperWatchdog(
                 }
                 if (!running) return@Thread
                 dump(++dumps)
-                wait = intervalMs
+                wait = INTERVAL_MS
             }
         }, "MainLooperWatchdog").apply { isDaemon = true; start() }
     }
@@ -64,5 +59,8 @@ class MainLooperWatchdog(
 
     companion object {
         const val TAG = "MainLooperWatchdog"
+        private const val FIRST_DUMP_AFTER_MS = 90_000L
+        private const val INTERVAL_MS = 60_000L
+        private const val MAX_DUMPS = 6
     }
 }

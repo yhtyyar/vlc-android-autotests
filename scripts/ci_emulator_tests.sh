@@ -33,11 +33,13 @@ snapshot_loop() {
     local dir=$1 i=0 pid
     while sleep 120; do
         i=$((i + 1))
-        pid=$(adb shell pidof "$APP" | tr -d '\r')
+        pid=$(timeout 20 adb shell pidof "$APP" | tr -d '\r')
         {
             echo "== snapshot $i, $(date -u +%T), app pid: ${pid:-none} =="
-            [[ -n "$pid" ]] && adb shell top -b -H -n 1 -p "$pid" | head -25
-            adb shell dumpsys activity top | head -40
+            # Two iterations 1 s apart: the first one is an average since the thread started, the second
+            # is the current load; keep the tail of the output.
+            [[ -n "$pid" ]] && timeout 20 adb shell top -b -H -n 2 -d 1 -p "$pid" | tail -30
+            timeout 20 adb shell dumpsys activity top | head -40
         } > "$dir/snapshot-$i.txt" 2>&1
     done
 }
@@ -54,6 +56,7 @@ run_suite() {
     timeout --kill-after=30s "$limit" gradle -p "$UP" :application:app:connectedDebugAndroidTest \
         --console=plain -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true "$@"
     local rc=$?
+    pkill -P "$snap_pid" 2>/dev/null || true
     kill "$snap_pid" 2>/dev/null || true
     echo "::endgroup::"
     if [[ $rc -eq 124 || $rc -eq 137 ]]; then

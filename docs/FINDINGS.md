@@ -26,29 +26,31 @@ pitfalls I hit. Each item was confirmed from a UI dump, a stack trace or logcat,
   `FileBrowserFragment`; the latter is one level deeper.
 - **History section is hidden when empty** (`MoreFragment` calls `setGone()`), so its visibility depends
   on what ran before in the same process.
-- **Audio playback hang (TC-004): cause found.** Not a libvlc bug: the `waiting decoder fifos to empty`
-  line only marks the end of the 60 s fixture. Evidence from CI runs 50551266550 and 50606925668 (artifacts
-  `main-looper-watchdog.txt`, `snapshot-N.txt`):
-  1. `KaspressoConfig` / `KaspressoUITest` set window, transition and animator scale to 1.0 and turned on
-     `show_touches` / `pointer_location` before every test, overriding the emulator's disabled animations.
-     With that, the first Espresso click while a track played failed with `AppNotIdleException` /
+- **Audio playback hang (TC-004): gone, cause only partly explained.** Not a libvlc bug: the
+  `waiting decoder fifos to empty` line only marks the end of the 60 s fixture.
+  1. **Established.** `KaspressoConfig` / `KaspressoUITest` set window, transition and animator scale to 1.0
+     and turned on `show_touches` / `pointer_location` before every test, overriding the emulator's disabled
+     animations. With that, the first Espresso click while a track played failed with `AppNotIdleException` /
      `PerformException` after the 3 min idling timeout. These overlays and animations are now opt-in
-     (`demoMode=true`); the default run pins all three scales to 0. After that change the same click took 5 s.
-  2. A track that is left playing still starves the following tests. The playing row of the track list shows
-     `MiniVisualizer` (upstream `gui/view/MiniVisualizer.kt`): three `ObjectAnimator`s with
-     `repeatCount = INFINITE`, so the view redraws every frame. On the software-GL emulator (swiftshader,
-     2 vCPU) the dump showed: `RenderThread` at ~70% CPU with `100%sys / 85%host` for the VM, the main thread
-     inside `HardwareRenderer.nSyncAndDrawFrame`, a new sync barrier on the main looper in every sample
-     (`barrier=1679, 2509, 3748, 5551, 7342, 9129`), and Espresso actions in `MoreMenuTest` taking 2 and 4
-     minutes (`AppNotIdleException`). The service outlives the activity, so the damage hit the next test, not
-     TC-004. `AudioPlaybackTest` now stops the playback service in `@After`; with that, no test
-     hung and the whole suite finished in about 8 minutes (run 50606925668; run 50612936377 the same).
-     `FileBrowserTest` (124-132 s) and `NavigationTest` (88-100 s) were still 3-4x slower than
-     usual when they ran after TC-004; without TC-004 (run 50647298558) they took 28 s and 25 s, so a TC-004
-     session leaves something behind that slows the next tests (not isolated). The mechanism (infinite animators + software rendering) is inferred from the dumps and the
-     source; I did not isolate `MiniVisualizer` by disabling it, so treat it as the best-supported cause.
-  3. Whether this is an app bug: an infinite animator on a list row is normal on real hardware; it only
-     breaks Espresso's idle detection on a software renderer. I would not file it upstream.
+     (`demoMode=true`); the default run pins all three scales to 0, and the same click took 5 s
+     (run 50549012654).
+  2. **Established, mechanism not.** With animations off, a track left playing after TC-004 still made the
+     next test (`MoreMenuTest`) crawl: Espresso steps took 2 and 4 minutes (`AppNotIdleException`), and
+     the watchdog and snapshot artifacts of run 50551266550 showed `RenderThread` at ~70% CPU (`100%sys / 85%host`
+     for the VM), the main thread inside `HardwareRenderer.nSyncAndDrawFrame`, and a new sync barrier in the
+     main looper in every sample (`barrier=1679 ... 9129`). Stopping the playback service in `@After` removed
+     the hang: no test hung and the suite finished in about 8 minutes (runs 50606925668, 50612936377,
+     50621093093).
+  3. **Hypothesis, not confirmed.** I suspected `MiniVisualizer` (upstream `gui/view/MiniVisualizer.kt`, three
+     `ObjectAnimator`s with `repeatCount = INFINITE` in the playing row). But run 50551266550 had
+     `animator_duration_scale = 0`, and on API 26+ a `ValueAnimator` at scale 0 ends immediately instead of
+     repeating, so those animators may not be the source of the per-frame redraws. Which view invalidates
+     every frame, or whether the load comes from software rendering of the playing player UI alone, was not
+     isolated, and I did not spend CI runs on it.
+  4. **Not explained.** `FileBrowserTest` (124-132 s) and `NavigationTest` (88-100 s) were 3-4x slower than
+     usual when they ran after TC-004, even with the service stopped; without TC-004 (run 50647298558) they
+     took 28 s and 25 s. A TC-004 session leaves something behind that slows the next tests.
+  I would not file this upstream: nothing shows an app defect, only a slow software renderer.
   Once playback worked, TC-004 itself had wrong assumptions (never reached before, the click hung): a row tap
   only starts playback and shows the mini player (the test now taps the header to expand it); the fixtures
   have no tags, so the app hides the artist view; a tap queues one track and the app hides the shuffle button
@@ -58,7 +60,7 @@ pitfalls I hit. Each item was confirmed from a UI dump, a stack trace or logcat,
   `audio` input); the next step is to assert on `PlaybackService` state instead of the view.
 - **Espresso turns a tap into a long press on a loaded emulator.** logcat: `MotionEvents: Overslept and turned
   a tap into a long press`; a card tap in `FileBrowserTest` entered selection mode and the test failed once
-  (run 50549012654). Default mode sets `long_press_timeout` to 2000 ms for the run and restores 400.
+  (run 50549012654). Default mode sets `long_press_timeout` to 2000 ms and restores the original value after each test.
 - **"What's new" sheet on a fresh install.** `MainActivity` shows `WhatsNewDialog` ("What's new in VLC
   for Android 3.7") when `KEY_SHOW_WHATS_NEW` is true and `KEY_LAST_WHATS_NEW` is not 3.7. On a clean CI
   emulator it covered the main screen after a launcher start; `KaspressoUITest` now sets the preference

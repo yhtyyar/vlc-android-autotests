@@ -20,11 +20,7 @@ object KaspressoConfig {
         }
 
         afterEachTest {
-            try {
-                DemoMode.restore(device.uiDevice)
-            } catch (e: Exception) {
-                // the device may have gone away
-            }
+            DemoMode.restore(device.uiDevice)
         }
     }
 }
