@@ -146,6 +146,20 @@ class AudioPlaybackTest : KaspressoUITest() {
             device.screenshots.take("audio_step3_controls_visible")
         }
 
+        step("ШАГ 3b: Добавить второй трек в очередь") {
+            // A tap on a row queues only that track, and the app hides the shuffle button for a
+            // one-item queue (canShuffle in audio_player.xml). Enqueue the second fixture like the
+            // "Append" context action does, so Next / Previous / Shuffle have something to act on.
+            val second = Medialibrary.getInstance()
+                .getPagedAudio(Medialibrary.SORT_DEFAULT, false, true, false, 10, 0)
+                .first { it.uri.toString().endsWith("sample_audio_2.mp3") }
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                checkNotNull(PlaybackService.instance) { "PlaybackService is not running" }.append(second)
+            }
+            flakySafely(timeoutMs = 10000) { AudioPlayerScreen.shuffleButton.isVisible() }
+            device.screenshots.take("audio_step3b_two_tracks_queued")
+        }
+
         step("ШАГ 4: Нажать Pause") {
             AudioPlayerScreen {
                 playPauseButton.click()
