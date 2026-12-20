@@ -26,15 +26,37 @@ pitfalls I hit. Each item was confirmed from a UI dump, a stack trace or logcat,
   `FileBrowserFragment`; the latter is one level deeper.
 - **History section is hidden when empty** (`MoreFragment` calls `setGone()`), so its visibility depends
   on what ran before in the same process.
-- **Audio playback hang (not root-caused, reproduced in CI).** Locally (API 35): libvlc logged
-  `input: EOF reached` followed by an endless `waiting decoder fifos to empty`, and the instrumentation
-  process hung. On the CI emulator (API 30, run 50507224247) with real media: the click on the track
-  started playback (AudioTrack delivered ~60 s of audio, then libvlc logged
-  `waiting decoder fifos to empty`), but Espresso's `perform(click())` never got an idle main thread and
-  failed with `PerformException` after the 3-minute idling timeout; the instrumentation then did not
-  finish and was killed at the 10-minute limit. Whether the app or the test (Espresso waiting on a
-  busy main looper during playback) is at fault is not established. `AudioPlaybackTest` is excluded
-  from the default CI run for this reason; the manual `audio` input of the Emulator workflow runs it.
+- **Audio playback hang (TC-004): cause found.** Not a libvlc bug: the `waiting decoder fifos to empty`
+  line only marks the end of the 60 s fixture. Evidence from CI runs 50551266550 and 50606925668 (artifacts
+  `main-looper-watchdog.txt`, `snapshot-N.txt`):
+  1. `KaspressoConfig` / `KaspressoUITest` set window, transition and animator scale to 1.0 and turned on
+     `show_touches` / `pointer_location` before every test, overriding the emulator's disabled animations.
+     With that, the first Espresso click while a track played failed with `AppNotIdleException` /
+     `PerformException` after the 3 min idling timeout. These overlays and animations are now opt-in
+     (`demoMode=true`); the default run pins all three scales to 0. After that change the same click took 5 s.
+  2. A track that is left playing still starves the following tests. The playing row of the track list shows
+     `MiniVisualizer` (upstream `gui/view/MiniVisualizer.kt`): three `ObjectAnimator`s with
+     `repeatCount = INFINITE`, so the view redraws every frame. On the software-GL emulator (swiftshader,
+     2 vCPU) the dump showed: `RenderThread` at ~70% CPU with `100%sys / 85%host` for the VM, the main thread
+     inside `HardwareRenderer.nSyncAndDrawFrame`, a new sync barrier on the main looper in every sample
+     (`barrier=1679, 2509, 3748, 5551, 7342, 9129`), and Espresso actions in `MoreMenuTest` taking 2 and 4
+     minutes (`AppNotIdleException`). The service outlives the activity, so the damage hit the next test, not
+     TC-004. `AudioPlaybackTest` now stops the playback service in `@After`; with that, no test
+     hung and the whole suite finished in about 8 minutes (run 50606925668; run 50612936377 the same).
+     Not explained: `FileBrowserTest` (~130 s) and `NavigationTest` (~90-100 s) are still 3-4x slower than
+     in the earlier green runs (25-30 s) in both runs, and both triggered a watchdog dump. The mechanism (infinite animators + software rendering) is inferred from the dumps and the
+     source; I did not isolate `MiniVisualizer` by disabling it, so treat it as the best-supported cause.
+  3. Whether this is an app bug: an infinite animator on a list row is normal on real hardware; it only
+     breaks Espresso's idle detection on a software renderer. I would not file it upstream.
+  Once playback worked, TC-004 itself had wrong assumptions (never reached before, the click hung): a row tap
+  only starts playback and shows the mini player (the test now taps the header to expand it); the fixtures
+  have no tags, so the app hides the artist view; a tap queues one track and the app hides the shuffle button
+  for a one-track queue (`canShuffle`), which is refreshed only on a playback-state update, not on append.
+  The test now enqueues the second track through `PlaybackService.append` and waits for the button in the
+  Shuffle step. Status: see README.
+- **Espresso turns a tap into a long press on a loaded emulator.** logcat: `MotionEvents: Overslept and turned
+  a tap into a long press`; a card tap in `FileBrowserTest` entered selection mode and the test failed once
+  (run 50549012654). Default mode sets `long_press_timeout` to 2000 ms for the run and restores 400.
 - **"What's new" sheet on a fresh install.** `MainActivity` shows `WhatsNewDialog` ("What's new in VLC
   for Android 3.7") when `KEY_SHOW_WHATS_NEW` is true and `KEY_LAST_WHATS_NEW` is not 3.7. On a clean CI
   emulator it covered the main screen after a launcher start; `KaspressoUITest` now sets the preference

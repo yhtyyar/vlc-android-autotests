@@ -31,7 +31,7 @@ standalone flow in the app, only the "Add to playlist" context menu, which the u
 
 ```
 kaspresso/                       copied into org.videolan.vlc.kaspresso of the upstream app module
-  KaspressoConfig.kt             Kaspresso.Builder: Allure support, visible touches, animations on
+  KaspressoConfig.kt             Kaspresso.Builder: Allure support; demo mode (touches, animations) opt-in
   KaspressoUITest.kt             base TestCase: permissions by API level, activity rule, launch from launcher
   screens/                       Page Objects (KScreen): Main, Player, AudioPlayer, Settings, More, ...
   matchers/                      custom Hamcrest matchers
@@ -83,23 +83,23 @@ Two GitHub Actions workflows, both on the pinned upstream with the tests applied
 No native build is needed: upstream's `debug` build type takes prebuilt `org.videolan.android:libvlc-all` and
 `medialibrary-all` from Maven (`dev` is the one that uses a local libvlcjni build).
 
-Result of the last emulator run on the branch that added it
-([run 50517605558](https://github.com/yhtyyar/vlc-android-autotests/actions/runs/50517605558)):
+Result of the last emulator run on the T1 branch
+([run 50612936377](https://github.com/yhtyyar/vlc-android-autotests/actions/runs/50612936377)):
 
 | ID | Test | Result in CI |
 |---|---|---|
 | TC-001 | `AppLaunchTest` | passed |
 | TC-002 | `NavigationTest` | passed |
 | TC-003 | `VideoPlaybackTest` | passed |
-| TC-004 | `AudioPlaybackTest` | **not run**: hangs the instrumentation, see below |
+| TC-004 | `AudioPlaybackTest` | **failed** in the last run (shuffle step); no longer hangs, see below |
 | TC-005 | `SearchTest` | passed |
 | TC-006 | `MoreMenuTest` | passed |
 | TC-007 | `SettingsTest` | passed |
 | TC-008 | `FileBrowserTest` | passed |
 | TC-009 | `NetworkStreamTest` | passed |
 
-8 of 9 pass on one device configuration; that is one green run plus one earlier run where the same seven
-non-playback tests passed, not a flakiness statistic.
+8 of 9 pass on one device configuration (the same 8 passed in both of the last two runs); TC-004 is the one
+under repair. That is two runs, not a flakiness statistic.
 
 Artifacts of every run (`emulator-test-results`, 14 days): JUnit XML, the Gradle HTML report, full logcat, and
 Kaspresso's per-test screenshots (each step and the failure point), video and view-hierarchy dumps. The job
@@ -107,9 +107,6 @@ summary has a pass/fail/skip table.
 
 **What CI does not do:**
 
-- Run `AudioPlaybackTest` by default. With real media on the emulator it reproduced the hang from
-  `docs/FINDINGS.md`; the manual `audio` input runs it separately with a 10-minute limit, without affecting the job
-  result.
 - Check that video frames are decoded: the emulator uses software rendering, and the player surface is blank in
   screenshots. `VideoPlaybackTest` checks the player controls and their state, not the picture.
 - Produce Allure results: on API 30 Kaspresso logs `Could not create Allure results directory`. Kaspresso's own
@@ -118,8 +115,12 @@ summary has a pass/fail/skip table.
 
 ## Known limitations
 
-- `AudioPlaybackTest` (TC-004) hangs the instrumentation process, on my local emulator and on the CI emulator; it
-  is excluded from the default CI run. See `docs/FINDINGS.md`.
+- `AudioPlaybackTest` (TC-004): the hang is explained (animations forced on, then an infinite equalizer
+  animator of the playing row on a software-GL emulator; `docs/FINDINGS.md`) and gone: the suite finishes in
+  about 8 min. In the last emulator run (50612936377) it still failed at the Shuffle step; the fix for that is
+  pushed but not yet confirmed in CI, so check the latest run before relying on TC-004.
+- Visual demo mode (touches, pointer trail, animations) is off by default; enable it with
+  `-Pandroid.testInstrumentationRunnerArguments.demoMode=true`. Animations in CI must stay off.
 - Playback tests depend on timing (HUD auto-hide, rescan after pushing media) and use `flakySafely` and `Assume`
   to skip rather than fail when the fixture is not indexed in time.
 - Test descriptions and some comments are in Russian.
