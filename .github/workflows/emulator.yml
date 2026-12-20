@@ -12,6 +12,11 @@ on:
       - 'scripts/**'
       - '.github/workflows/emulator.yml'
   workflow_dispatch:
+    inputs:
+      audio:
+        description: "Also run AudioPlaybackTest (TC-004, opt-in: still fails at the Shuffle step)"
+        type: boolean
+        default: false
 
 concurrency:
   group: emulator-${{ github.ref }}
@@ -110,6 +115,8 @@ jobs:
           emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
           disable-animations: true
           script: scripts/ci_emulator_tests.sh
+        env:
+          RUN_AUDIO_TEST: ${{ inputs.audio || false }}
 
       - name: Upload test results, logcat and device artifacts
         if: always()

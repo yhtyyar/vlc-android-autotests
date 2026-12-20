@@ -53,7 +53,8 @@ pitfalls I hit. Each item was confirmed from a UI dump, a stack trace or logcat,
   have no tags, so the app hides the artist view; a tap queues one track and the app hides the shuffle button
   for a one-track queue (`canShuffle`), which is refreshed only on a playback-state update, not on append.
   The test now enqueues the second track through `PlaybackService.append` and waits for the button in the
-  Shuffle step. Status: see README.
+  Shuffle step. That still failed in run 50621093093 (button still hidden), so TC-004 is opt-in again (manual
+  `audio` input); the next step is to assert on `PlaybackService` state instead of the view.
 - **Espresso turns a tap into a long press on a loaded emulator.** logcat: `MotionEvents: Overslept and turned
   a tap into a long press`; a card tap in `FileBrowserTest` entered selection mode and the test failed once
   (run 50549012654). Default mode sets `long_press_timeout` to 2000 ms for the run and restores 400.

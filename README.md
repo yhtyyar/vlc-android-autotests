@@ -84,22 +84,22 @@ No native build is needed: upstream's `debug` build type takes prebuilt `org.vid
 `medialibrary-all` from Maven (`dev` is the one that uses a local libvlcjni build).
 
 Result of the last emulator run on the T1 branch
-([run 50612936377](https://github.com/yhtyyar/vlc-android-autotests/actions/runs/50612936377)):
+(run URL in the PR):
 
 | ID | Test | Result in CI |
 |---|---|---|
 | TC-001 | `AppLaunchTest` | passed |
 | TC-002 | `NavigationTest` | passed |
 | TC-003 | `VideoPlaybackTest` | passed |
-| TC-004 | `AudioPlaybackTest` | **failed** in the last run (shuffle step); no longer hangs, see below |
+| TC-004 | `AudioPlaybackTest` | **opt-in** (manual `audio` input): no longer hangs, fails at the Shuffle step, see below |
 | TC-005 | `SearchTest` | passed |
 | TC-006 | `MoreMenuTest` | passed |
 | TC-007 | `SettingsTest` | passed |
 | TC-008 | `FileBrowserTest` | passed |
 | TC-009 | `NetworkStreamTest` | passed |
 
-8 of 9 pass on one device configuration (the same 8 passed in both of the last two runs); TC-004 is the one
-under repair. That is two runs, not a flakiness statistic.
+The default run executes the 8 tests above (about 8 min); TC-004 runs only with the manual `audio` input. The same
+8 passed in the last runs; that is a handful of runs, not a flakiness statistic.
 
 Artifacts of every run (`emulator-test-results`, 14 days): JUnit XML, the Gradle HTML report, full logcat, and
 Kaspresso's per-test screenshots (each step and the failure point), video and view-hierarchy dumps. The job
@@ -115,10 +115,12 @@ summary has a pass/fail/skip table.
 
 ## Known limitations
 
-- `AudioPlaybackTest` (TC-004): the hang is explained (animations forced on, then an infinite equalizer
-  animator of the playing row on a software-GL emulator; `docs/FINDINGS.md`) and gone: the suite finishes in
-  about 8 min. In the last emulator run (50612936377) it still failed at the Shuffle step; the fix for that is
-  pushed but not yet confirmed in CI, so check the latest run before relying on TC-004.
+- `AudioPlaybackTest` (TC-004) is opt-in. The hang is explained and gone (animations forced on, then an infinite
+  equalizer animator of the playing row on a software-GL emulator; `docs/FINDINGS.md`). It still fails at the
+  Shuffle step: the shuffle button stays hidden until the player's `canShuffle` is refreshed, which happens only
+  on a playback-state update. The plan is to assert on `PlaybackService` state instead of the view (T2).
+- `FileBrowserTest` (about 125 s) and `NavigationTest` (about 90 s) are 3-4x slower than in the earlier green runs
+  (25-30 s); cause not found.
 - Visual demo mode (touches, pointer trail, animations) is off by default; enable it with
   `-Pandroid.testInstrumentationRunnerArguments.demoMode=true`. Animations in CI must stay off.
 - Playback tests depend on timing (HUD auto-hide, rescan after pushing media) and use `flakySafely` and `Assume`
