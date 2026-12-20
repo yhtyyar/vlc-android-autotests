@@ -119,8 +119,10 @@ summary has a pass/fail/skip table.
   equalizer animator of the playing row on a software-GL emulator; `docs/FINDINGS.md`). It still fails at the
   Shuffle step: the shuffle button stays hidden until the player's `canShuffle` is refreshed, which happens only
   on a playback-state update. The plan is to assert on `PlaybackService` state instead of the view (T2).
-- `FileBrowserTest` (about 125 s) and `NavigationTest` (about 90 s) are 3-4x slower than in the earlier green runs
-  (25-30 s); cause not found.
+- When TC-004 ran before them (runs 50606925668, 50612936377, 50621093093), `FileBrowserTest` (124-132 s) and
+  `NavigationTest` (88-100 s) were 3-4x slower than usual; without TC-004 (run 50647298558) they take 28 s and
+  25 s. So the residue of a TC-004 session (playback, player UI) still slows the next tests, even with the
+  service stopped in `@After`.
 - Visual demo mode (touches, pointer trail, animations) is off by default; enable it with
   `-Pandroid.testInstrumentationRunnerArguments.demoMode=true`. Animations in CI must stay off.
 - Playback tests depend on timing (HUD auto-hide, rescan after pushing media) and use `flakySafely` and `Assume`

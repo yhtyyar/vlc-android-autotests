@@ -43,8 +43,9 @@ pitfalls I hit. Each item was confirmed from a UI dump, a stack trace or logcat,
      minutes (`AppNotIdleException`). The service outlives the activity, so the damage hit the next test, not
      TC-004. `AudioPlaybackTest` now stops the playback service in `@After`; with that, no test
      hung and the whole suite finished in about 8 minutes (run 50606925668; run 50612936377 the same).
-     Not explained: `FileBrowserTest` (~130 s) and `NavigationTest` (~90-100 s) are still 3-4x slower than
-     in the earlier green runs (25-30 s) in both runs, and both triggered a watchdog dump. The mechanism (infinite animators + software rendering) is inferred from the dumps and the
+     `FileBrowserTest` (124-132 s) and `NavigationTest` (88-100 s) were still 3-4x slower than
+     usual when they ran after TC-004; without TC-004 (run 50647298558) they took 28 s and 25 s, so a TC-004
+     session leaves something behind that slows the next tests (not isolated). The mechanism (infinite animators + software rendering) is inferred from the dumps and the
      source; I did not isolate `MiniVisualizer` by disabling it, so treat it as the best-supported cause.
   3. Whether this is an app bug: an infinite animator on a list row is normal on real hardware; it only
      breaks Espresso's idle detection on a software renderer. I would not file it upstream.
