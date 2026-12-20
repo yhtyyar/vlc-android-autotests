@@ -29,7 +29,7 @@ class AwaitSelfTest {
     @Test
     fun awaitThatFailsInTimeWithWhatAndLastValue() {
         val start = SystemClock.uptimeMillis()
-        val error = expectAssertionError { awaitThat("seven is eight", 600, 100, probe = { 7 }, ok = { it == 8 }) }
+        val error = expectAssertionError { awaitThat<Int>("seven is eight", 600, 100, probe = { 7 }, ok = { it == 8 }) }
         val elapsed = SystemClock.uptimeMillis() - start
         assertTrue("took ${elapsed}ms for a 600ms timeout", elapsed in 600..900)
         assertTrue(error.message, error.message!!.contains("seven is eight") && error.message!!.contains("last=7"))
@@ -45,7 +45,7 @@ class AwaitSelfTest {
     @Test
     fun staysThatFailsWhenTheConditionBreaksMidway() {
         var calls = 0
-        val error = expectAssertionError { staysThat("under three", 2_000, 10, probe = { ++calls }, ok = { it < 3 }) }
+        val error = expectAssertionError { staysThat<Int>("under three", 2_000, 10, probe = { ++calls }, ok = { it < 3 }) }
         assertTrue(error.message, error.message!!.contains("under three") && error.message!!.contains("value=3"))
     }
 
