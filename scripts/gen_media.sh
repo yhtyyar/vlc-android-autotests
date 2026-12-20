@@ -18,9 +18,11 @@ FF=(ffmpeg -hide_banner -loglevel error -y)
            -c:v libx264 -preset veryfast -crf 28 -pix_fmt yuv420p \
            -c:a aac -b:a 64k -shortest "$OUT/sample_video.mp4"
 
-# Two distinct audio tracks, so "next track" has somewhere to go.
+# Three distinct audio tracks: "next track" needs somewhere to go, and VLC offers shuffle only for a queue
+# of more than two tracks.
 # Names matter: the tests look the files up by name in the library.
 "${FF[@]}" -f lavfi -i "sine=frequency=440:duration=60" -c:a libmp3lame -b:a 64k "$OUT/sample_audio.mp3"
 "${FF[@]}" -f lavfi -i "sine=frequency=660:duration=60" -c:a libmp3lame -b:a 64k "$OUT/sample_audio_2.mp3"
+"${FF[@]}" -f lavfi -i "sine=frequency=880:duration=60" -c:a libmp3lame -b:a 64k "$OUT/sample_audio_3.mp3"
 
 ls -l "$OUT"

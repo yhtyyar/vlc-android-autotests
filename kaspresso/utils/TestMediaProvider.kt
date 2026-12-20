@@ -3,6 +3,7 @@ package org.videolan.vlc.kaspresso.utils
 import android.content.ContentValues
 import android.os.Build
 import android.os.Environment
+import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import androidx.test.platform.app.InstrumentationRegistry
@@ -13,7 +14,7 @@ import java.io.File
 /**
  * Puts the generated sample media (application/app/src/androidTest/assets/media/, see
  * scripts/gen_media.sh) into /sdcard/Download/kaspresso_test_media so playback tests exercise
- * real content instead of skipping via Assume. Assets are read through the androidTest APK's
+ * real content (a missing fixture fails the test, nothing is skipped). Assets are read through the androidTest APK's
  * own context (only it has them); see [pushAsset] for how the file reaches shared storage.
  */
 object TestMediaProvider {
@@ -23,10 +24,36 @@ object TestMediaProvider {
     private const val SUBDIR = "kaspresso_test_media"
     private const val DEVICE_DIR = "/sdcard/Download/$SUBDIR"
 
-    fun pushVideo(): File = pushAsset("sample_video.mp4")
+    private const val VIDEO = "sample_video.mp4"
 
-    // Two distinct tracks so "skip to next" tests have somewhere real to go.
-    fun pushAudio(): List<File> = listOf(pushAsset("sample_audio.mp3"), pushAsset("sample_audio_2.mp3"))
+    // Three distinct tracks: "next" needs somewhere to go, and the app offers shuffle only for more than
+    // two queued tracks (PlaylistManager.canShuffle() = size > 2).
+    private val AUDIO = listOf("sample_audio.mp3", "sample_audio_2.mp3", "sample_audio_3.mp3")
+
+    /** Makes the sample video available in the media library; does nothing when it is already indexed. */
+    fun ensureVideo() = ensure(listOf(VIDEO)) { videoIndexed(it) }
+
+    /** Makes the sample tracks available in the media library; does nothing when they are already indexed. */
+    fun ensureAudio() = ensure(AUDIO) { audioIndexed(it) }
+
+    private fun videoIndexed(fileName: String) = Medialibrary.getInstance()
+        .getPagedVideos(Medialibrary.SORT_DEFAULT, false, true, false, 500, 0)
+        .any { it.uri.toString().endsWith("/$fileName") }
+
+    private fun audioIndexed(fileName: String) = Medialibrary.getInstance()
+        .getPagedAudio(Medialibrary.SORT_DEFAULT, false, true, false, 500, 0)
+        .any { it.uri.toString().endsWith("/$fileName") }
+
+    /**
+     * Writing the files and scanning takes up to half a minute, so a fixture the library already has (an earlier
+     * test of the same run put it there) is left alone. Fails when the library does not report them in time.
+     */
+    private fun ensure(fileNames: List<String>, indexed: (String) -> Boolean) {
+        if (fileNames.all(indexed)) return
+        fileNames.forEach { pushAsset(it) }
+        rescanAndAwait()
+        awaitThat("$fileNames are indexed by the media library", 30_000, probe = { fileNames.filterNot(indexed) }, ok = { it.isEmpty() })
+    }
 
     /**
      * Asks the media library to look for new files (reload = discovery of all entry points) and
@@ -35,18 +62,15 @@ object TestMediaProvider {
      *
      * forceRescan() was used before: it re-parses media already in the database and does not
      * discover new files — on the CI emulator a freshly written sample_video was never indexed.
-     * The request is asynchronous, so first wait briefly for the library to report it is working.
+     * The request is asynchronous, so first wait briefly for the library to report it is working;
+     * a library that never reports it (a scan too fast to see) is not an error, the caller checks the result.
      */
     fun rescanAndAwait(maxWaitMs: Long = 30_000) {
         val medialibrary = Medialibrary.getInstance()
         medialibrary.reload()
-        val start = System.currentTimeMillis()
-        while (!medialibrary.isWorking && System.currentTimeMillis() - start < 3_000) {
-            Thread.sleep(100)
-        }
-        while (medialibrary.isWorking && System.currentTimeMillis() - start < maxWaitMs) {
-            Thread.sleep(200)
-        }
+        val start = SystemClock.uptimeMillis()
+        waitFor(3_000, 100) { medialibrary.isWorking }
+        waitFor(maxWaitMs - (SystemClock.uptimeMillis() - start), 200) { !medialibrary.isWorking }
     }
 
     /**
