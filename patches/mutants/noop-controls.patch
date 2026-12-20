@@ -1,0 +1,58 @@
+diff --git a/application/vlc-android/src/org/videolan/vlc/gui/audio/AudioPlayer.kt b/application/vlc-android/src/org/videolan/vlc/gui/audio/AudioPlayer.kt
+index f3e2e4c..cd8a755 100644
+--- a/application/vlc-android/src/org/videolan/vlc/gui/audio/AudioPlayer.kt
++++ b/application/vlc-android/src/org/videolan/vlc/gui/audio/AudioPlayer.kt
+@@ -769,6 +769,7 @@ class AudioPlayer : Fragment(), PlaylistAdapter.IPlayer, TextWatcher, IAudioPlay
+     }
+ 
+     fun onPlayPauseClick(@Suppress("UNUSED_PARAMETER") view: View?) {
++        return // MUTANT noop-controls
+         if (playlistModel.service?.isPausable == false) {
+             UiTools.snackerConfirm(requireActivity(), getString(R.string.stop_unpaubale), true) {
+                 playlistModel.stop()
+@@ -786,14 +787,17 @@ class AudioPlayer : Fragment(), PlaylistAdapter.IPlayer, TextWatcher, IAudioPlay
+     }
+ 
+     fun onNextClick(@Suppress("UNUSED_PARAMETER") view: View?) {
++        return // MUTANT noop-controls
+         if (!playlistModel.next()) UiTools.snacker(requireActivity(), R.string.lastsong, true)
+     }
+ 
+     fun onPreviousClick(@Suppress("UNUSED_PARAMETER") view: View?) {
++        return // MUTANT noop-controls
+         if (!playlistModel.previous()) UiTools.snacker(requireActivity(),  R.string.firstsong)
+     }
+ 
+     fun onRepeatClick(@Suppress("UNUSED_PARAMETER") view: View) {
++        return // MUTANT noop-controls
+         playlistModel.repeatType = when (playlistModel.repeatType) {
+             PlaybackStateCompat.REPEAT_MODE_NONE -> PlaybackStateCompat.REPEAT_MODE_ALL
+             PlaybackStateCompat.REPEAT_MODE_ALL -> PlaybackStateCompat.REPEAT_MODE_ONE
+@@ -808,6 +812,7 @@ class AudioPlayer : Fragment(), PlaylistAdapter.IPlayer, TextWatcher, IAudioPlay
+     }
+ 
+     fun onShuffleClick(@Suppress("UNUSED_PARAMETER") view: View) {
++        return // MUTANT noop-controls
+         playlistModel.shuffle()
+         updateShuffleMode()
+     }
+diff --git a/application/vlc-android/src/org/videolan/vlc/gui/video/VideoPlayerActivity.kt b/application/vlc-android/src/org/videolan/vlc/gui/video/VideoPlayerActivity.kt
+index 79293d8..b28220e 100644
+--- a/application/vlc-android/src/org/videolan/vlc/gui/video/VideoPlayerActivity.kt
++++ b/application/vlc-android/src/org/videolan/vlc/gui/video/VideoPlayerActivity.kt
+@@ -1976,6 +1976,7 @@ open class VideoPlayerActivity : AppCompatActivity(), PlaybackService.Callback,
+     }
+ 
+     fun jump (forward:Boolean, long: Boolean) {
++        return // MUTANT noop-controls
+         val jumpDelay = if (long) Settings.videoLongJumpDelay else Settings.videoJumpDelay
+         val delay = if (forward) jumpDelay * 1000 else -(jumpDelay * 1000)
+         touchDelegate.seekDelta(if (LocaleUtil.isRtl()) -delay  else delay)
+@@ -2086,6 +2087,7 @@ open class VideoPlayerActivity : AppCompatActivity(), PlaybackService.Callback,
+     }
+ 
+     fun doPlayPause() {
++        return // MUTANT noop-controls
+         if (service?.isPausable != true) return
+         if (service?.isPlaying == true) {
+             overlayDelegate.showOverlayTimeout(OVERLAY_INFINITE)
