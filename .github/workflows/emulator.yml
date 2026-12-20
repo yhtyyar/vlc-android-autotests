@@ -1,7 +1,7 @@
 name: Emulator
 
 # Runs the Kaspresso suite on an Android emulator (API 30, x86_64, KVM).
-# On push to main when tests or CI change , and manually.
+# On push to main when tests or CI change, and manually.
 # Not on pull requests: one emulator run per change is enough for a single-maintainer repo.
 on:
   push:

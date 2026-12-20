@@ -15,9 +15,11 @@ import io.qameta.allure.kotlin.SeverityLevel
 import io.qameta.allure.kotlin.Story
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.startsWith
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.videolan.medialibrary.interfaces.Medialibrary
+import org.videolan.vlc.PlaybackService
 import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.AudioPlayerScreen
 import org.videolan.vlc.kaspresso.screens.MainScreen
@@ -54,6 +56,17 @@ class AudioPlaybackTest : KaspressoUITest() {
     fun pushSampleTracks() {
         TestMediaProvider.pushAudio()
         TestMediaProvider.rescanAndAwait()
+    }
+
+    /**
+     * The playback service outlives the activity. A track left playing keeps the equalizer animators
+     * of the playing row (MiniVisualizer, infinite ObjectAnimators) redrawing every frame, which on the
+     * software-GL CI emulator starves the main thread of the tests that run after this one
+     * (docs/FINDINGS.md, TC-004).
+     */
+    @After
+    fun stopPlayback() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { PlaybackService.instance?.stop() }
     }
 
     @Test
@@ -121,7 +134,9 @@ class AudioPlaybackTest : KaspressoUITest() {
             flakySafely(timeoutMs = 10000) {
                 AudioPlayerScreen {
                     trackTitle.isVisible()
-                    artist.isVisible()
+                    // The fixture has no tags, so the title falls back to the file name and the
+                    // artist view is hidden by the app: assert the title text instead.
+                    trackTitle.hasText("sample_audio.mp3")
                     playPauseButton.isVisible()
                     progressBar.isVisible()
                     currentTime.isVisible()
