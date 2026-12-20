@@ -15,10 +15,11 @@ import io.qameta.allure.kotlin.SeverityLevel
 import io.qameta.allure.kotlin.Story
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.startsWith
-import org.junit.Assume.assumeTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.videolan.medialibrary.interfaces.Medialibrary
+import org.videolan.vlc.PlaybackService
 import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.AudioPlayerScreen
 import org.videolan.vlc.kaspresso.screens.MainScreen
@@ -57,6 +58,17 @@ class AudioPlaybackTest : KaspressoUITest() {
         TestMediaProvider.rescanAndAwait()
     }
 
+    /**
+     * The playback service outlives the activity. A track left playing keeps the equalizer animators
+     * of the playing row (MiniVisualizer, infinite ObjectAnimators) redrawing every frame, which on the
+     * software-GL CI emulator starves the main thread of the tests that run after this one
+     * (docs/FINDINGS.md, TC-004).
+     */
+    @After
+    fun stopPlayback() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { PlaybackService.instance?.stop() }
+    }
+
     @Test
     @Story("Полный цикл воспроизведения аудио")
     @Severity(SeverityLevel.CRITICAL)
@@ -84,7 +96,7 @@ class AudioPlaybackTest : KaspressoUITest() {
             val hasAudio = Medialibrary.getInstance()
                 .getPagedAudio(Medialibrary.SORT_DEFAULT, false, true, false, 1, 0)
                 .isNotEmpty()
-            assumeTrue("Нет аудио в медиабиблиотеке — тест пропущен", hasAudio)
+            check(hasAudio) { "No audio in the media library after rescan: the pushed sample tracks were not indexed" }
 
             // Тот же класс диалога, что ломал VideoPlaybackTest — "New external storage
             // detected" может модально перекрыть список прямо перед кликом.
@@ -113,11 +125,18 @@ class AudioPlaybackTest : KaspressoUITest() {
             device.screenshots.take("audio_step2_player_opening")
         }
 
+        step("ШАГ 2b: Развернуть мини-плеер") {
+            flakySafely(timeoutMs = 10000) { AudioPlayerScreen.expandPlayer() }
+            device.screenshots.take("audio_step2b_player_expanded")
+        }
+
         step("ШАГ 3: Проверка элементов аудио-плеера") {
             flakySafely(timeoutMs = 10000) {
                 AudioPlayerScreen {
                     trackTitle.isVisible()
-                    artist.isVisible()
+                    // The fixture has no tags, so the title falls back to the file name and the
+                    // artist view is hidden by the app: assert the title text instead.
+                    trackTitle.hasText("sample_audio.mp3")
                     playPauseButton.isVisible()
                     progressBar.isVisible()
                     currentTime.isVisible()
@@ -125,6 +144,20 @@ class AudioPlaybackTest : KaspressoUITest() {
                 }
             }
             device.screenshots.take("audio_step3_controls_visible")
+        }
+
+        step("ШАГ 3b: Добавить второй трек в очередь") {
+            // A tap on a row queues only that track, and the app hides the shuffle button for a
+            // one-item queue (canShuffle in audio_player.xml). Enqueue the second fixture like the
+            // "Append" context action does, so Next / Previous / Shuffle have something to act on.
+            val second = Medialibrary.getInstance()
+                .getPagedAudio(Medialibrary.SORT_DEFAULT, false, true, false, 10, 0)
+                .firstOrNull { it.uri.toString().endsWith("sample_audio_2.mp3") }
+                ?: error("sample_audio_2.mp3 is not indexed in the media library")
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                checkNotNull(PlaybackService.instance) { "PlaybackService is not running" }.append(second)
+            }
+            device.screenshots.take("audio_step3b_two_tracks_queued")
         }
 
         step("ШАГ 4: Нажать Pause") {
@@ -161,6 +194,10 @@ class AudioPlaybackTest : KaspressoUITest() {
 
         step("ШАГ 8: Нажать Shuffle") {
             AudioPlayerScreen {
+                // The player refreshes canShuffle only on a playback-state update (AudioPlayer.doUpdate),
+                // not on append (run 50612936377: still INVISIBLE 10 s after append, "Track: 1 / 2"),
+                // so by now the Pause / Play / Next / Previous steps have updated it.
+                flakySafely(timeoutMs = 10000) { shuffleButton.isVisible() }
                 shuffleButton.click()
                 Thread.sleep(1000)
             }

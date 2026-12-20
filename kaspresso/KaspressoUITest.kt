@@ -22,6 +22,7 @@ import org.videolan.tools.KEY_SHOW_WHATS_NEW
 import org.videolan.tools.Settings
 import org.videolan.tools.putSingle
 import org.videolan.vlc.gui.MainActivity
+import org.videolan.vlc.kaspresso.utils.MainLooperWatchdog
 import org.videolan.vlc.util.TestCoroutineContextProvider
 import java.util.concurrent.TimeUnit
 
@@ -32,9 +33,8 @@ import java.util.concurrent.TimeUnit
  *  - Каждый тест начинается ЧЕЛОВЕЧЕСКИ: приложение может быть запущено через UI Automator
  *    (имитация того, как запускает приложение обычный пользователь)
  *  - Перед каждым тестом устройство настраивается:
- *      * Яркость на максимум для визуальной наглядности
+ *      * Анимации выключены (в demoMode: яркость, show_touches, pointer_location, анимации 1.0)
  *      * Экран не гаснет (таймаут отключён)
- *      * Включен show_touches (видны клики на экране)
  *  - После каждого теста устройство возвращается в исходное состояние
  *  - Медиабиблиотека запускается и ждёт завершения сканирования
  *  - Onboarding пропускается если он появился
@@ -97,6 +97,8 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
 
     protected val context = ApplicationProvider.getApplicationContext<android.content.Context>()
 
+    private var watchdog: MainLooperWatchdog? = null
+
     private val wakeLock: PowerManager.WakeLock by lazy {
         val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as PowerManager
         pm.newWakeLock(
@@ -109,6 +111,7 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
 
     @Before
     fun baseSetUp() {
+        watchdog = MainLooperWatchdog(javaClass.simpleName).also { it.start() }
         // Таймауты для ожидания — щедрые, т.к. мы не гонимся за скоростью
         IdlingPolicies.setMasterPolicyTimeout(3, TimeUnit.MINUTES)
         IdlingPolicies.setIdlingResourceTimeout(3, TimeUnit.MINUTES)
@@ -122,8 +125,8 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
         // Запускаем медиабиблиотеку (фоновое сканирование медиа)
         context.startMedialibrary(coroutineContextProvider = TestCoroutineContextProvider())
 
-        // Настройка устройства для визуальной наглядности
-        setupDeviceForVisualization()
+        // Экран не гаснет
+        keepScreenOn()
 
         // Пропускаем onboarding если он есть
         skipOnboardingIfPresent()
@@ -134,42 +137,22 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
 
     @After
     fun baseTearDown() {
+        watchdog?.stop()
         @Suppress("DEPRECATION")
         if (wakeLock.isHeld) {
             wakeLock.release()
         }
-        restoreDeviceSettings()
     }
 
     /** ======== Device Setup / Visualization ======== */
 
     /**
-     * Настраивает устройство для визуальной наглядности:
-     *  - Максимальная яркость экрана
-     *  - Таймаут экрана отключён (никогда не гаснет)
-     *  - Show touches включён (видны клики на экране)
-     *  - Pointer location — след за пальцем
+     * Keeps the screen on. Animation scales, long-press timeout and the optional demo overlays are set
+     * (and restored) by [org.videolan.vlc.kaspresso.utils.DemoMode] from [KaspressoConfig] around each test.
      */
-    private fun setupDeviceForVisualization() {
-        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        try {
-            device.executeShellCommand("settings put system screen_brightness 255")
-            device.executeShellCommand("settings put system screen_off_timeout 1800000")
-            device.executeShellCommand("settings put system show_touches 1")
-            device.executeShellCommand("settings put system pointer_location 1")
-        } catch (e: Exception) {
-            println("[KaspressoUITest] Не удалось настроить устройство: ${e.message}")
-        }
-    }
-
-    private fun restoreDeviceSettings() {
-        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        try {
-            device.executeShellCommand("settings put system show_touches 0")
-            device.executeShellCommand("settings put system pointer_location 0")
-        } catch (e: Exception) {
-            // Игнорируем
-        }
+    private fun keepScreenOn() {
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            .executeShellCommand("settings put system screen_off_timeout 1800000")
     }
 
     /** ======== App Launch Methods ======== */

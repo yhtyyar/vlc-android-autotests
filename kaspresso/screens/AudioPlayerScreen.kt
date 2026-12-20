@@ -1,9 +1,15 @@
 package org.videolan.vlc.kaspresso.screens
 
 import com.kaspersky.kaspresso.screens.KScreen
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withId
 import io.github.kakaocup.kakao.common.views.KView
 import io.github.kakaocup.kakao.image.KImageView
 import io.github.kakaocup.kakao.text.KTextView
+import org.hamcrest.Matchers.allOf
 import org.videolan.vlc.R
 
 /**
@@ -52,4 +58,14 @@ object AudioPlayerScreen : KScreen<AudioPlayerScreen>() {
     val miniPreviousButton = KImageView { withId(R.id.header_previous) }
     val miniProgressBar = KView { withId(R.id.progressBar) }
     val miniTitle = KTextView { withId(R.id.header_title) }
+
+    /**
+     * A tap on a track row only starts playback and shows the collapsed mini player (title, time,
+     * play/pause); artist and the full controls exist only in the expanded player. Tapping the mini
+     * player header (as a user does) slides it up.
+     */
+    fun expandPlayer() {
+        onView(allOf(withId(R.id.header), isDescendantOfA(withId(R.id.content_layout)), isDisplayed()))
+            .perform(click())
+    }
 }

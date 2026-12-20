@@ -31,7 +31,7 @@ standalone flow in the app, only the "Add to playlist" context menu, which the u
 
 ```
 kaspresso/                       copied into org.videolan.vlc.kaspresso of the upstream app module
-  KaspressoConfig.kt             Kaspresso.Builder: Allure support, visible touches, animations on
+  KaspressoConfig.kt             Kaspresso.Builder: Allure support; demo mode (touches, animations) opt-in
   KaspressoUITest.kt             base TestCase: permissions by API level, activity rule, launch from launcher
   screens/                       Page Objects (KScreen): Main, Player, AudioPlayer, Settings, More, ...
   matchers/                      custom Hamcrest matchers
@@ -83,23 +83,23 @@ Two GitHub Actions workflows, both on the pinned upstream with the tests applied
 No native build is needed: upstream's `debug` build type takes prebuilt `org.videolan.android:libvlc-all` and
 `medialibrary-all` from Maven (`dev` is the one that uses a local libvlcjni build).
 
-Result of the last emulator run on the branch that added it
-([run 50517605558](https://github.com/yhtyyar/vlc-android-autotests/actions/runs/50517605558)):
+Result of the last emulator run on the T1 branch
+([run 50647298558](https://github.com/yhtyyar/vlc-android-autotests/actions/runs/50647298558)):
 
 | ID | Test | Result in CI |
 |---|---|---|
 | TC-001 | `AppLaunchTest` | passed |
 | TC-002 | `NavigationTest` | passed |
 | TC-003 | `VideoPlaybackTest` | passed |
-| TC-004 | `AudioPlaybackTest` | **not run**: hangs the instrumentation, see below |
+| TC-004 | `AudioPlaybackTest` | **opt-in** (manual `audio` input): no longer hangs, fails at the Shuffle step, see below |
 | TC-005 | `SearchTest` | passed |
 | TC-006 | `MoreMenuTest` | passed |
 | TC-007 | `SettingsTest` | passed |
 | TC-008 | `FileBrowserTest` | passed |
 | TC-009 | `NetworkStreamTest` | passed |
 
-8 of 9 pass on one device configuration; that is one green run plus one earlier run where the same seven
-non-playback tests passed, not a flakiness statistic.
+The default run executes the 8 tests above (about 8 min); TC-004 runs only with the manual `audio` input. The same
+8 passed in the last runs; that is a handful of runs, not a flakiness statistic.
 
 Artifacts of every run (`emulator-test-results`, 14 days): JUnit XML, the Gradle HTML report, full logcat, and
 Kaspresso's per-test screenshots (each step and the failure point), video and view-hierarchy dumps. The job
@@ -107,9 +107,6 @@ summary has a pass/fail/skip table.
 
 **What CI does not do:**
 
-- Run `AudioPlaybackTest` by default. With real media on the emulator it reproduced the hang from
-  `docs/FINDINGS.md`; the manual `audio` input runs it separately with a 10-minute limit, without affecting the job
-  result.
 - Check that video frames are decoded: the emulator uses software rendering, and the player surface is blank in
   screenshots. `VideoPlaybackTest` checks the player controls and their state, not the picture.
 - Produce Allure results: on API 30 Kaspresso logs `Could not create Allure results directory`. Kaspresso's own
@@ -118,8 +115,17 @@ summary has a pass/fail/skip table.
 
 ## Known limitations
 
-- `AudioPlaybackTest` (TC-004) hangs the instrumentation process, on my local emulator and on the CI emulator; it
-  is excluded from the default CI run. See `docs/FINDINGS.md`.
+- `AudioPlaybackTest` (TC-004) is opt-in. The hang is gone; the cause is only partly explained (forced
+  animations were one cause; why a track left playing slows later tests is not established; see
+  `docs/FINDINGS.md`). It still fails at the Shuffle step: the shuffle button stays hidden until the player's
+  `canShuffle` is refreshed, which happens only on a playback-state update. The plan is to assert on
+  `PlaybackService` state instead of the view (T2).
+- When TC-004 ran before them (runs 50606925668, 50612936377, 50621093093), `FileBrowserTest` (124-132 s) and
+  `NavigationTest` (88-100 s) were 3-4x slower than usual; without TC-004 (run 50647298558) they take 28 s and
+  25 s. So the residue of a TC-004 session (playback, player UI) still slows the next tests, even with the
+  service stopped in `@After`.
+- Visual demo mode (touches, pointer trail, animations) is off by default; enable it with
+  `-Pandroid.testInstrumentationRunnerArguments.demoMode=true`. Animations in CI must stay off.
 - Playback tests depend on timing (HUD auto-hide, rescan after pushing media) and use `flakySafely` and `Assume`
   to skip rather than fail when the fixture is not indexed in time.
 - Test descriptions and some comments are in Russian.
