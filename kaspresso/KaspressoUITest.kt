@@ -154,6 +154,11 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
 
     @After
     fun baseTearDown() {
+        // ActivityScenarioRule.after() starts with Instrumentation.waitForIdleSync() (watchdog dump of run
+        // 50681716548: the instrumentation thread stood in it for 29 minutes). After a player session the
+        // visible activity redraws without a pause on the software-rendered emulator, so the main looper never
+        // goes idle. A hidden activity does not draw: leave the app before the rule closes it.
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressHome()
         @Suppress("DEPRECATION")
         if (wakeLock.isHeld) {
             wakeLock.release()
