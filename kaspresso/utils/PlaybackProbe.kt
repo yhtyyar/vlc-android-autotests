@@ -75,9 +75,10 @@ object PlaybackProbe {
     fun reset() {
         onMain {
             PlaybackService.instance?.let {
-                it.stop()
+                // Through the same calls as the buttons, while a track is loaded, and only when they differ.
                 if (it.isShuffling) it.shuffle()
-                it.repeatType = PlaybackStateCompat.REPEAT_MODE_NONE
+                if (it.repeatType != PlaybackStateCompat.REPEAT_MODE_NONE) it.repeatType = PlaybackStateCompat.REPEAT_MODE_NONE
+                it.stop()
             }
         }
     }

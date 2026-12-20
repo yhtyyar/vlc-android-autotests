@@ -65,6 +65,21 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
 
     /** ======== JUnit Rules ======== */
 
+    /**
+     * Outermost rule: the watchdog covers the whole test, including @After and the activity rule's teardown,
+     * where a run once stood still for 29 minutes with nothing in the logs.
+     */
+    @get:Rule(order = -1)
+    val hangWatchdog = object : ExternalResource() {
+        override fun before() {
+            watchdog = MainLooperWatchdog(javaClass.simpleName).also { it.start() }
+        }
+
+        override fun after() {
+            watchdog?.stop()
+        }
+    }
+
     /** Разрешения — внешний rule */
     @get:Rule(order = 0)
     val storagePermissionGrant: GrantPermissionRule =
@@ -114,7 +129,6 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
 
     @Before
     fun baseSetUp() {
-        watchdog = MainLooperWatchdog(javaClass.simpleName).also { it.start() }
         // Таймауты для ожидания — щедрые, т.к. мы не гонимся за скоростью
         IdlingPolicies.setMasterPolicyTimeout(3, TimeUnit.MINUTES)
         IdlingPolicies.setIdlingResourceTimeout(3, TimeUnit.MINUTES)
@@ -140,7 +154,6 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
 
     @After
     fun baseTearDown() {
-        watchdog?.stop()
         @Suppress("DEPRECATION")
         if (wakeLock.isHeld) {
             wakeLock.release()
