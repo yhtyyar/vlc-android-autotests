@@ -20,6 +20,7 @@ import io.qameta.allure.kotlin.Feature
 import io.qameta.allure.kotlin.Severity
 import io.qameta.allure.kotlin.SeverityLevel
 import io.qameta.allure.kotlin.Story
+import kotlin.math.abs
 import org.hamcrest.Matchers.containsString
 import org.junit.After
 import org.junit.Assert.assertFalse
@@ -122,8 +123,9 @@ class VideoPlaybackTest : KaspressoUITest() {
     /** Opens the video, puts it at [SEEK_START_MS] and pauses it, all through the service (the setup is not under test). */
     private fun openPausedAtSeekStart() {
         openSampleVideo()
-        // Seek while playing: a seek sent to the paused player was dropped on the CI emulator (run 50754492557
-        // stayed at 1.4 s), and a pause sent before the seek had landed let the video play on to 68.8 s.
+        // Observed: in run 50754492557 a setTime right after pause() was not applied (the time stayed at 1.4 s), and
+        // in another attempt the video played on to 68.8 s. The cause is not established; seeking while playing,
+        // then pausing, worked in the runs since.
         val window = (SEEK_START_MS - SEEK_TOLERANCE_MS)..(SEEK_START_MS + 5_000)
         PlaybackProbe.seekTo(SEEK_START_MS)
         PlaybackProbe.await("the video plays near the seek start") { it.playing && it.timeMs in window }
@@ -175,7 +177,7 @@ class VideoPlaybackTest : KaspressoUITest() {
             staysThat(
                 "the playback time does not advance while paused",
                 probe = { PlaybackProbe.snapshot()!!.timeMs },
-                ok = { it - paused.timeMs <= 300 },
+                ok = { abs(it - paused.timeMs) <= 300 },
             )
             device.screenshots.take("video_paused")
         }

@@ -54,10 +54,29 @@ pitfalls I hit. Each item was confirmed from a UI dump, a stack trace or logcat,
   Once playback worked, TC-004 itself had wrong assumptions (never reached before, the click hung): a row tap
   only starts playback and shows the mini player (the test now taps the header to expand it); the fixtures
   have no tags, so the app hides the artist view; a tap queues one track and the app hides the shuffle button
-  for a one-track queue (`canShuffle`), which is refreshed only on a playback-state update, not on append.
-  The test now enqueues the second track through `PlaybackService.append` and waits for the button in the
-  Shuffle step. That still failed in run 50621093093 (button still hidden), so TC-004 is opt-in again (manual
-  `audio` input); the next step is to assert on `PlaybackService` state instead of the view.
+  for a short queue.
+  **Hidden Shuffle: cause found.** `PlaylistManager.canShuffle()` is `size > 2`. With one or two queued tracks
+  the app offers no shuffle at all, which is why the button was missing in the first versions of TC-004 (the
+  earlier suspicion about a refresh on playback-state updates was not the cause). Confirmed by the
+  test `shuffleIsNotOfferedForTwoTracks` (service `canShuffle == false` and the button hidden for two tracks);
+  `shuffleTogglesOnAndOff` queues three tracks. TC-004 is back in the regular run (26/26 in run 50759733226).
+- **Observation: about 60 s of waiting for an idle main thread in audio tests after the first.** From the
+  second audio test on, each test lost about 100 s before its first step: about 13 s in `ensureAppIsOpen`
+  and about 60 s while Espresso waited for the main thread to become idle. The Espresso idle message names the
+  queue: it always holds `android.widget.ViewFlipper$2` (`EmptyLoadingStateView`). The cause is not proven.
+  What the runs show:
+  1. Run 50688121654: after a player session every UiAutomator find and click ran into its 10 s idle
+     timeout (`Could not detect idle state`), five times, about 50 s in `ensureAppIsOpen` per test. The
+     UiAutomator idle wait is now 1 s; `ensureAppIsOpen` took about 13 s afterwards (run 50754492557) and
+     logs its duration.
+  2. The remaining ~60 s of Espresso idle waiting did not go away with that change.
+  3. Hypothesis: the app (or the service that outlives the activity) keeps the main thread busy or keeps
+     sending accessibility events after a player session. A hidden activity does not draw, so `baseTearDown`
+     calls `pressHome()` before `ActivityScenarioRule` closes the activity: a watchdog dump of run 50681716548
+     showed the instrumentation thread in `Instrumentation.waitForIdleSync()` for 29 minutes. That the
+     activity keeps redrawing there is also a hypothesis.
+  Next step (T3): run with Android Test Orchestrator and `clearPackageData`, so every test starts a fresh
+  process, and compare the per-test time.
 - **Espresso turns a tap into a long press on a loaded emulator.** logcat: `MotionEvents: Overslept and turned
   a tap into a long press`; a card tap in `FileBrowserTest` entered selection mode and the test failed once
   (run 50549012654). Default mode sets `long_press_timeout` to 2000 ms and restores the original value after each test.
