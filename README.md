@@ -28,7 +28,7 @@ from VLC is copied here.
 | TC-004.2 | `AudioPlaybackTest` | Critical | Pause: button offers Play, service paused, time stands still (±300 ms); Play: service plays, time advances |
 | TC-004.3 | `AudioPlaybackTest` | Critical | Next: the service moves to the next queued track, which starts near 0 and is shown in the title |
 | TC-004.4 | `AudioPlaybackTest` | Normal | Previous within 5 s goes back to the first track (second track reached through the service, not the Next button) |
-| TC-004.5 | `AudioPlaybackTest` | Normal | Previous after 30 s on the second track restarts it (same index, time < 5 s), it does not go to the first track |
+| TC-004.5 | `AudioPlaybackTest` | Normal | Previous after more than 5 s on the second track restarts it (same index, time < 5 s), it does not go to the first track |
 | TC-004.6 | `AudioPlaybackTest` | Critical | Shuffle on and off with three tracks queued: button description and service state |
 | TC-004.7 | `AudioPlaybackTest` | Normal | With two tracks queued the app offers no shuffle (`canShuffle` false, button hidden) |
 | TC-004.8 | `AudioPlaybackTest` | Critical | Repeat cycles none, all, single, none: button description and service repeat mode |

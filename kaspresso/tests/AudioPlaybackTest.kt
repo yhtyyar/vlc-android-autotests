@@ -237,8 +237,9 @@ class AudioPlaybackTest : KaspressoUITest() {
             // Through the service, not the Next button: Previous must be the only control under test here.
             PlaybackProbe.next()
             assertFarFromTrackEnd(awaitSecondTrackPlaying())
-            PlaybackProbe.seekTo(30_000)
-            PlaybackProbe.await("the service is past the Previous limit") { it.timeMs >= 29_000 }
+            // Plain playback, no seek: a seek on the second mp3 left the reported position stuck at 9110 ms in
+            // runs 50799711115 and 50812116248 (cause not established).
+            PlaybackProbe.await("the service is past the Previous limit", 20_000) { it.timeMs >= PREVIOUS_LIMIT_MS + 1_000 }
         }
 
         step("Previous: same track, back at the start (not the first track)") {
