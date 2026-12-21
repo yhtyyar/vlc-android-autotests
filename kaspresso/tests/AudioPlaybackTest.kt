@@ -62,6 +62,9 @@ class AudioPlaybackTest : KaspressoUITest() {
 
         /** PlaylistManager.PREVIOUS_LIMIT_DELAY: Previous restarts the track when it played longer than this. */
         const val PREVIOUS_LIMIT_MS = 5_000L
+
+        /** A track change under test must come from the control, not from the track running out (fixtures last 600 s). */
+        const val FAR_FROM_END_MS = 30_000L
     }
 
     @Before
@@ -107,6 +110,14 @@ class AudioPlaybackTest : KaspressoUITest() {
     private fun queueTracks(total: Int) {
         listOf(SECOND, THIRD).take(total - 1).forEach { PlaybackProbe.append(it) }
         PlaybackProbe.await("$total tracks are queued") { it.queue == total }
+    }
+
+    /** Fails when the current track is close to its end: VLC would then move on by itself and mask a dead Next. */
+    private fun assertFarFromTrackEnd(snap: PlaybackProbe.Snap) {
+        assertTrue(
+            "the track must not end by itself during the test: ${snap.lengthMs - snap.timeMs} ms left at ${snap.timeMs} ms",
+            snap.lengthMs - snap.timeMs > FAR_FROM_END_MS,
+        )
     }
 
     @Test
@@ -171,6 +182,7 @@ class AudioPlaybackTest : KaspressoUITest() {
 
         step("Next: the service moves one track on and the player shows its title") {
             val before = PlaybackProbe.await("a next track is available") { it.hasNext }
+            assertFarFromTrackEnd(before)
             AudioPlayerScreen.nextButton.click()
             val after = PlaybackProbe.await("the service moved to the next track") { it.index == before.index + 1 && it.playing }
             assertNotEquals("the title changed", before.title, after.title)
@@ -188,9 +200,11 @@ class AudioPlaybackTest : KaspressoUITest() {
         step("Open the first track, queue two more, go to the next one") {
             openFirstTrack()
             queueTracks(3)
+            assertFarFromTrackEnd(PlaybackProbe.snapshot()!!)
             // The setup goes through the service, not the Next button: a broken Next must not mask the Previous check.
             PlaybackProbe.next()
             PlaybackProbe.await("the service is on the second track") { it.index == 1 && it.playing }
+            assertFarFromTrackEnd(PlaybackProbe.snapshot()!!)
             // Previous goes back only within 5 s of the start; pausing keeps a slow emulator from outrunning that.
             PlaybackProbe.pause()
             PlaybackProbe.await("the service is paused") { !it.playing }
@@ -213,9 +227,10 @@ class AudioPlaybackTest : KaspressoUITest() {
         step("Open the first track, queue a second, go to it and play past 5 s") {
             openFirstTrack()
             queueTracks(2)
+            assertFarFromTrackEnd(PlaybackProbe.snapshot()!!)
             // Through the service, not the Next button: Previous must be the only control under test here.
             PlaybackProbe.next()
-            PlaybackProbe.await("the service is on the second track and plays") { it.index == 1 && it.playing }
+            assertFarFromTrackEnd(PlaybackProbe.await("the service is on the second track and plays") { it.index == 1 && it.playing })
             PlaybackProbe.seekTo(30_000)
             PlaybackProbe.await("the service is past the Previous limit") { it.timeMs >= 29_000 }
         }
