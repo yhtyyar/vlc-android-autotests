@@ -1,5 +1,7 @@
 package org.videolan.vlc.kaspresso.tests
 
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
 import io.qameta.allure.kotlin.Description
 import io.qameta.allure.kotlin.Epic
 import io.qameta.allure.kotlin.Feature
@@ -7,6 +9,7 @@ import io.qameta.allure.kotlin.Severity
 import io.qameta.allure.kotlin.SeverityLevel
 import io.qameta.allure.kotlin.Step
 import io.qameta.allure.kotlin.Story
+import java.util.regex.Pattern
 import org.junit.Test
 import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.MainScreen
@@ -84,8 +87,8 @@ class AppLaunchTest : KaspressoUITest() {
         step("ШАГ 4: Ожидание загрузки главного экрана") {
             // Wait for the main screen (the Video tab label), not for a fixed time.
             device.uiDevice.wait(
-                androidx.test.uiautomator.Until.hasObject(
-                    androidx.test.uiautomator.By.res(java.util.regex.Pattern.compile(".*navigation_bar_item_large_label_view")).text("Video")
+                Until.hasObject(
+                    By.res(Pattern.compile(".*navigation_bar_item_large_label_view")).text("Video")
                 ),
                 15_000
             )

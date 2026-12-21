@@ -1,17 +1,24 @@
 package org.videolan.vlc.kaspresso.tests
 
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.ViewAssertion
+import androidx.test.espresso.matcher.ViewMatchers.withId
 import io.qameta.allure.kotlin.Description
 import io.qameta.allure.kotlin.Epic
 import io.qameta.allure.kotlin.Feature
 import io.qameta.allure.kotlin.Severity
 import io.qameta.allure.kotlin.SeverityLevel
 import io.qameta.allure.kotlin.Story
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Test
+import org.videolan.vlc.R
 import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.EqualizerScreen
 import org.videolan.vlc.kaspresso.screens.MainScreen
 import org.videolan.vlc.kaspresso.screens.MoreScreen
 import org.videolan.vlc.kaspresso.screens.SettingsScreen
+import org.videolan.vlc.kaspresso.utils.awaitUi
 
 /**
  * Тест-кейс: Навигация по настройкам приложения
@@ -32,6 +39,16 @@ import org.videolan.vlc.kaspresso.screens.SettingsScreen
 @Epic("VLC Android")
 @Feature("Настройки")
 class SettingsTest : KaspressoUITest() {
+
+    /** The list cannot scroll further in [direction]: 1 = down (the end is shown), -1 = up (the start is shown). */
+    private fun assertListCannotScroll(direction: Int) {
+        onView(withId(R.id.recycler_view)).check(
+            ViewAssertion { view, _ ->
+                assertNotNull("the settings list is on screen", view)
+                assertFalse("the settings list can still scroll (direction $direction)", view.canScrollVertically(direction))
+            }
+        )
+    }
 
     @Test
     @Story("Открытие и навигация по настройкам")
@@ -75,6 +92,7 @@ class SettingsTest : KaspressoUITest() {
             SettingsScreen {
                 preferencesList.scrollToEnd()
             }
+            awaitUi("the end of the settings list is shown") { assertListCannotScroll(1) }
             device.screenshots.take("settings_step4_scrolled_down")
         }
 
@@ -82,6 +100,7 @@ class SettingsTest : KaspressoUITest() {
             SettingsScreen {
                 preferencesList.scrollTo(0)
             }
+            awaitUi("the start of the settings list is shown") { assertListCannotScroll(-1) }
             device.screenshots.take("settings_step5_scrolled_up")
         }
 
