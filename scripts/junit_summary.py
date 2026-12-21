@@ -3,6 +3,7 @@
 
 Usage: junit_summary.py <ci-artifacts dir>
 """
+import os
 import pathlib
 import sys
 import xml.etree.ElementTree as ET
@@ -40,6 +41,15 @@ def main(out: pathlib.Path) -> None:
                 totals[status] += 1
                 rows.append((TC.get(cls, "—"), f"{cls}.{case.get('name')}", f"{float(case.get('time', 0)):.0f} s", status, note))
 
+    mutant = os.environ.get("MUTANT", "").strip()
+    if mutant:
+        # The mutant breaks controls on purpose: a passing player test is a survivor (docs/MUTATION.md).
+        print(f"### Mutation run: {mutant} — expected red, survivors listed below\n")
+        survivors = [r[1] for r in rows if r[3] == "passed"]
+        print(f"survivors (passed with broken controls): **{len(survivors)}**\n")
+        for name in survivors:
+            print(f"- {name}")
+        print()
     print("### Kaspresso suite on emulator\n")
     print(f"passed **{totals['passed']}**, failed **{totals['failed']}**, skipped **{totals['skipped']}**\n")
     print("| ID | Test | Time | Result | Note |\n|---|---|---|---|---|")
