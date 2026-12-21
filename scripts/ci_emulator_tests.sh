@@ -21,6 +21,11 @@ ARG="-Pandroid.testInstrumentationRunnerArguments"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 
+# A system "isn't responding" dialog (the launcher, busy right after boot) covered the screen for the whole
+# run 50818316404: 21 of 26 tests failed before touching VLC. The framework hides such dialogs with this flag;
+# the ANR itself still lands in logcat.
+adb shell settings put global hide_error_dialogs 1 || true
+
 adb logcat -c || true
 adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
 LOGCAT_PID=$!
