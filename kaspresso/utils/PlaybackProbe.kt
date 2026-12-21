@@ -58,6 +58,9 @@ object PlaybackProbe {
 
     fun pause() = onMain { checkNotNull(PlaybackService.instance) { "PlaybackService is not running" }.pause() }
 
+    /** Moves to the next track through the service, for test setup that must not depend on the Next button. */
+    fun next() = onMain { checkNotNull(PlaybackService.instance) { "PlaybackService is not running" }.next() }
+
     /** Adds a fixture to the end of the queue, like the "Append" context action. */
     fun append(fileName: String) {
         val media = Medialibrary.getInstance()

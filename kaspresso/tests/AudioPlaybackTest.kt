@@ -16,6 +16,7 @@ import io.qameta.allure.kotlin.Feature
 import io.qameta.allure.kotlin.Severity
 import io.qameta.allure.kotlin.SeverityLevel
 import io.qameta.allure.kotlin.Story
+import kotlin.math.abs
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.not
 import org.hamcrest.Matchers.startsWith
@@ -143,7 +144,7 @@ class AudioPlaybackTest : KaspressoUITest() {
             staysThat(
                 "the playback time does not advance while paused",
                 probe = { PlaybackProbe.snapshot()!!.timeMs },
-                ok = { it - paused.timeMs <= 300 },
+                ok = { abs(it - paused.timeMs) <= 300 },
             )
             device.screenshots.take("audio_paused")
         }
@@ -187,7 +188,8 @@ class AudioPlaybackTest : KaspressoUITest() {
         step("Open the first track, queue two more, go to the next one") {
             openFirstTrack()
             queueTracks(3)
-            AudioPlayerScreen.nextButton.click()
+            // The setup goes through the service, not the Next button: a broken Next must not mask the Previous check.
+            PlaybackProbe.next()
             PlaybackProbe.await("the service is on the second track") { it.index == 1 && it.playing }
             // Previous goes back only within 5 s of the start; pausing keeps a slow emulator from outrunning that.
             PlaybackProbe.pause()
@@ -208,18 +210,21 @@ class AudioPlaybackTest : KaspressoUITest() {
     @Severity(SeverityLevel.NORMAL)
     @Description("TC-004.5: Previous after more than 5 s of playback restarts the current track instead of leaving it.")
     fun previousAfterFiveSecondsRestartsTrack() = run {
-        step("Open the first track and play past 5 s") {
+        step("Open the first track, queue a second, go to it and play past 5 s") {
             openFirstTrack()
+            queueTracks(2)
+            // Through the service, not the Next button: Previous must be the only control under test here.
+            PlaybackProbe.next()
+            PlaybackProbe.await("the service is on the second track and plays") { it.index == 1 && it.playing }
             PlaybackProbe.seekTo(30_000)
-            PlaybackProbe.await("the service is past the Previous limit") { it.timeMs >= PREVIOUS_LIMIT_MS }
+            PlaybackProbe.await("the service is past the Previous limit") { it.timeMs >= 29_000 }
         }
 
-        step("Previous: same track, back at the start") {
-            val before = PlaybackProbe.snapshot()!!
+        step("Previous: same track, back at the start (not the first track)") {
             AudioPlayerScreen.previousButton.click()
             val after = PlaybackProbe.await("the track restarted") { it.timeMs < PREVIOUS_LIMIT_MS }
-            assertEquals("Previous did not leave the track", before.index, after.index)
-            assertEquals(before.title, after.title)
+            assertEquals("Previous did not leave the second track", 1, after.index)
+            assertEquals(SECOND, after.title)
             device.screenshots.take("audio_previous_restart")
         }
     }
