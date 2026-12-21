@@ -122,11 +122,13 @@ class VideoPlaybackTest : KaspressoUITest() {
     /** Opens the video, puts it at [SEEK_START_MS] and pauses it, all through the service (the setup is not under test). */
     private fun openPausedAtSeekStart() {
         openSampleVideo()
-        PlaybackProbe.pause()
+        // Seek while playing: a seek sent to the paused player was dropped on the CI emulator (run 50754492557
+        // stayed at 1.4 s), and a pause sent before the seek had landed let the video play on to 68.8 s.
+        val window = (SEEK_START_MS - SEEK_TOLERANCE_MS)..(SEEK_START_MS + 5_000)
         PlaybackProbe.seekTo(SEEK_START_MS)
-        PlaybackProbe.await("the video is paused near the seek start") {
-            !it.playing && it.timeMs in (SEEK_START_MS - SEEK_TOLERANCE_MS)..(SEEK_START_MS + 5_000)
-        }
+        PlaybackProbe.await("the video plays near the seek start") { it.playing && it.timeMs in window }
+        PlaybackProbe.pause()
+        PlaybackProbe.await("the video is paused near the seek start") { !it.playing && it.timeMs in window }
         showVideoControls()
     }
 
