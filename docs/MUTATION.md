@@ -34,7 +34,7 @@ TC-004.2, .3, .4, .5, .6, .8 and TC-003.2, .3, .4.
 ## Result of run 50779118646
 
 Run [50779118646](https://github.com/yhtyyar/vlc-android-autotests/actions/runs/50779118646) on commit `f9908d2`,
-before the fixes below: **18 passed, 8 failed**. These results refer to `f9908d2`; TC-004.3, .4 and .5 changed
+before the fixes below: **18 passed, 8 failed** (the 18 include the 5 `AwaitSelfTest` self-tests, which do not touch the app). These results refer to `f9908d2`; TC-004.3, .4 and .5 changed
 afterwards, so they will be checked again with a new mutation run.
 
 Killed (8):
@@ -50,11 +50,10 @@ Killed (8):
 | TC-004.6 `AudioPlaybackTest.shuffleTogglesOnAndOff` | the button shows Shuffle On |
 | TC-004.8 `AudioPlaybackTest.repeatCyclesThroughAllModes` | the button shows Repeat all |
 
-Survived as expected (11): `AppLaunchTest`, `NavigationTest`, `SearchTest`, `MoreMenuTest`, `SettingsTest`,
+Survived as expected (12 scenario tests): `AppLaunchTest`, `NavigationTest`, `SearchTest`, `MoreMenuTest`, `SettingsTest`,
 `FileBrowserTest`, `NetworkStreamTest`, `VideoPlaybackTest.videoStartsAndShowsHud`, `VideoPlaybackTest.backReturnsToVideoGrid`,
 `AudioPlaybackTest.playerShowsTrackAndStartsPlaying`, `AudioPlaybackTest.backCollapsesPlayerToTrackList`,
-`AudioPlaybackTest.shuffleIsNotOfferedForTwoTracks` (12 tests with the five `AwaitSelfTest` ones not counted;
-the self-tests do not touch the app and are not listed in the table above).
+`AudioPlaybackTest.shuffleIsNotOfferedForTwoTracks`.
 
 **Survived unexpectedly (1): TC-004.3 `AudioPlaybackTest.nextSwitchesToNextTrack`.** The mutant empties `onNextClick`,
 yet the test passed. Cause (analysis of the run, not a proven trace): the fixture tracks lasted 60 s and the audio test
