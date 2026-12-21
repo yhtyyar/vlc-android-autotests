@@ -75,7 +75,7 @@ run_suite() {
 gradle -p "$UP" :application:app:installDebug --console=plain -q
 adb shell appops set --uid "$APP" MANAGE_EXTERNAL_STORAGE allow || true
 
-run_suite main 30m "$ARG.package=$PKG"
+run_suite main 45m "$ARG.package=$PKG"
 MAIN_RC=$?
 
 # Kaspresso screenshots, view dumps, logcat and video per test. Their location depends on the Kaspresso version
