@@ -122,6 +122,7 @@ class VideoPlaybackTest : KaspressoUITest() {
     /** Opens the video, puts it at [SEEK_START_MS] and pauses it, all through the service (the setup is not under test). */
     private fun openPausedAtSeekStart() {
         openSampleVideo()
+        PlaybackProbe.pause()
         PlaybackProbe.seekTo(SEEK_START_MS)
         PlaybackProbe.await("the video is paused near the seek start") {
             !it.playing && it.timeMs in (SEEK_START_MS - SEEK_TOLERANCE_MS)..(SEEK_START_MS + 5_000)

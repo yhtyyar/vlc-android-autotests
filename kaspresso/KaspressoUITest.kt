@@ -9,10 +9,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import androidx.test.runner.AndroidJUnit4
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiSelector
 import androidx.test.uiautomator.Until
 import com.kaspersky.kaspresso.testcases.api.testcase.TestCase
+import android.os.SystemClock
+import android.util.Log
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -51,6 +54,11 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
 
         /** Имя приложения в лаунчере */
         const val VLC_APP_NAME = "VLC"
+
+        private const val TAG = "KaspressoUITest"
+
+        /** See [baseSetUp]: long enough for a click to settle, short enough not to stall on a busy screen. */
+        private const val UI_AUTOMATOR_IDLE_TIMEOUT_MS = 1_000L
 
         private fun buildPermissionList(): Array<String> {
             val permissions = mutableListOf("android.permission.READ_EXTERNAL_STORAGE")
@@ -132,6 +140,10 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
         // Таймауты для ожидания — щедрые, т.к. мы не гонимся за скоростью
         IdlingPolicies.setMasterPolicyTimeout(3, TimeUnit.MINUTES)
         IdlingPolicies.setIdlingResourceTimeout(3, TimeUnit.MINUTES)
+        // UiAutomator waits up to 10 s for an idle accessibility stream before every find and click. After a
+        // player session VLC keeps sending events, so each call ran into the full 10 s (run 50688121654: ~99 s
+        // inside ensureAppIsOpen of every audio test after the first). Espresso does the real synchronisation.
+        Configurator.getInstance().waitForIdleTimeout = UI_AUTOMATOR_IDLE_TIMEOUT_MS
 
         // WakeLock чтобы экран не гас
         @Suppress("DEPRECATION")
@@ -242,6 +254,15 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
      * что мы на главном экране. Если нет — запускаем через launchAppFromHomeScreen().
      */
     protected fun ensureAppIsOpen() {
+        val started = SystemClock.elapsedRealtime()
+        try {
+            openAppAndDismissDialogs()
+        } finally {
+            Log.i(TAG, "ensureAppIsOpen took ${SystemClock.elapsedRealtime() - started} ms")
+        }
+    }
+
+    private fun openAppAndDismissDialogs() {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         val videoTab = device.findObject(
             UiSelector().text("Video").className("android.widget.TextView")
