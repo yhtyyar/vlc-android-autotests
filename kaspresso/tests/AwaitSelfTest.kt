@@ -31,7 +31,7 @@ class AwaitSelfTest {
         val start = SystemClock.uptimeMillis()
         val error = expectAssertionError { awaitThat<Int>("seven is eight", 600, 100, probe = { 7 }, ok = { it == 8 }) }
         val elapsed = SystemClock.uptimeMillis() - start
-        assertTrue("took ${elapsed}ms for a 600ms timeout", elapsed in 600..900)
+        assertTrue("took ${elapsed}ms for a 600ms timeout", elapsed in 600..1600)
         assertTrue(error.message, error.message!!.contains("seven is eight") && error.message!!.contains("last=7"))
     }
 

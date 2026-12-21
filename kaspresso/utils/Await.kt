@@ -20,7 +20,8 @@ fun waitFor(timeoutMs: Long, intervalMs: Long = 250, condition: () -> Boolean): 
 
 /**
  * Polls [probe] until [ok] accepts its value, and returns that value.
- * Throws [AssertionError] after [timeoutMs]; the message has [what] and the last observed value (`last=`).
+ * Throws [AssertionError] after [timeoutMs]; the message has [what], the time actually spent and the last observed
+ * value (`last=`). An exception thrown by [probe] is not retried: it ends the wait at once.
  */
 fun <T> awaitThat(
     what: String,
@@ -30,12 +31,15 @@ fun <T> awaitThat(
     ok: (T) -> Boolean,
 ): T {
     var last: T? = null
+    val start = SystemClock.uptimeMillis()
     val reached = waitFor(timeoutMs, intervalMs) {
         val value = probe()
         last = value
         ok(value)
     }
-    if (!reached) throw AssertionError("Not reached within ${timeoutMs}ms: $what; last=$last")
+    if (!reached) {
+        throw AssertionError("Not reached within ${SystemClock.uptimeMillis() - start}ms (limit ${timeoutMs}ms): $what; last=$last")
+    }
     @Suppress("UNCHECKED_CAST")
     return last as T
 }
@@ -52,12 +56,15 @@ fun <T> staysThat(
     ok: (T) -> Boolean,
 ) {
     var value: T? = null
+    val start = SystemClock.uptimeMillis()
     val broken = waitFor(forMs, intervalMs) {
         val current = probe()
         value = current
         !ok(current)
     }
-    if (broken) throw AssertionError("Did not hold for ${forMs}ms: $what; value=$value")
+    if (broken) {
+        throw AssertionError("Did not hold for ${forMs}ms (broke after ${SystemClock.uptimeMillis() - start}ms): $what; value=$value")
+    }
 }
 
 /**
@@ -66,6 +73,7 @@ fun <T> staysThat(
  */
 fun awaitUi(what: String, timeoutMs: Long = 10_000, intervalMs: Long = 250, check: () -> Unit) {
     var failure: Throwable? = null
+    val start = SystemClock.uptimeMillis()
     val passed = waitFor(timeoutMs, intervalMs) {
         try {
             check()
@@ -78,5 +86,8 @@ fun awaitUi(what: String, timeoutMs: Long = 10_000, intervalMs: Long = 250, chec
             false
         }
     }
-    if (!passed) throw AssertionError("Not reached within ${timeoutMs}ms: $what; last failure: ${failure?.message}", failure)
+    if (!passed) {
+        val spent = SystemClock.uptimeMillis() - start
+        throw AssertionError("Not reached within ${spent}ms (limit ${timeoutMs}ms): $what; last failure: ${failure?.message}", failure)
+    }
 }
