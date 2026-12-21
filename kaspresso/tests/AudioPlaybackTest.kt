@@ -114,6 +114,7 @@ class AudioPlaybackTest : KaspressoUITest() {
 
     /** Fails when the current track is close to its end: VLC would then move on by itself and mask a dead Next. */
     private fun assertFarFromTrackEnd(snap: PlaybackProbe.Snap) {
+        // Right after a track change the length is still unknown (-1, run 50786072807): callers wait for lengthMs > 0.
         assertTrue(
             "the track must not end by itself during the test: ${snap.lengthMs - snap.timeMs} ms left at ${snap.timeMs} ms",
             snap.lengthMs - snap.timeMs > FAR_FROM_END_MS,
@@ -203,7 +204,7 @@ class AudioPlaybackTest : KaspressoUITest() {
             assertFarFromTrackEnd(PlaybackProbe.snapshot()!!)
             // The setup goes through the service, not the Next button: a broken Next must not mask the Previous check.
             PlaybackProbe.next()
-            PlaybackProbe.await("the service is on the second track") { it.index == 1 && it.playing }
+            PlaybackProbe.await("the service is on the second track") { it.index == 1 && it.playing && it.lengthMs > 0 }
             assertFarFromTrackEnd(PlaybackProbe.snapshot()!!)
             // Previous goes back only within 5 s of the start; pausing keeps a slow emulator from outrunning that.
             PlaybackProbe.pause()
@@ -230,7 +231,7 @@ class AudioPlaybackTest : KaspressoUITest() {
             assertFarFromTrackEnd(PlaybackProbe.snapshot()!!)
             // Through the service, not the Next button: Previous must be the only control under test here.
             PlaybackProbe.next()
-            assertFarFromTrackEnd(PlaybackProbe.await("the service is on the second track and plays") { it.index == 1 && it.playing })
+            assertFarFromTrackEnd(PlaybackProbe.await("the service is on the second track and plays") { it.index == 1 && it.playing && it.lengthMs > 0 })
             PlaybackProbe.seekTo(30_000)
             PlaybackProbe.await("the service is past the Previous limit") { it.timeMs >= 29_000 }
         }
