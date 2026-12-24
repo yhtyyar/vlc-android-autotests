@@ -77,6 +77,13 @@ pitfalls I hit. Each item was confirmed from a UI dump, a stack trace or logcat,
      activity keeps redrawing there is also a hypothesis.
   Next step (T3): run with Android Test Orchestrator and `clearPackageData`, so every test starts a fresh
   process, and compare the per-test time.
+- **After `next()` the previous track plays on for a moment.** `PlaylistManager.next()` changes the current index at
+  once, but the new file is opened by a coroutine (`playIndex` -> `PlayerController.startPlayback`). Until then the old
+  track keeps playing and the service reports its time. My test took "index 1, time over 1 s" for "the second track
+  plays" and sent `pause()` in that gap; the pause went to the old track and was lost. The test then failed 10 s later
+  with the time at about 9110 ms, simply how far the second track had played (runs 50812116248, 50828875638). I first
+  read that as a position stuck after a seek; it was a race in the test. `awaitTrackPlaying` now asks libvlc which file
+  is loaded and how far it is.
 - **Espresso turns a tap into a long press on a loaded emulator.** logcat: `MotionEvents: Overslept and turned
   a tap into a long press`; a card tap in `FileBrowserTest` entered selection mode and the test failed once
   (run 50549012654). Default mode sets `long_press_timeout` to 2000 ms and restores the original value after each test.
@@ -96,8 +103,8 @@ pitfalls I hit. Each item was confirmed from a UI dump, a stack trace or logcat,
   permission list is built from `Build.VERSION.SDK_INT`.
 - Kaspresso's screen recordings land in `/storage/emulated/0/Documents/`, and the VLC media library
   indexes them as videos. Tests must look for their own fixture by name instead of "any video".
-- A long-lived emulator accumulates those artifacts and makes `Medialibrary.forceRescan()` very slow;
-  `TestMediaProvider.rescanAndAwait()` bounds the wait at 30 s.
+- A long-lived emulator accumulates those artifacts and makes a library rescan very slow; `TestMediaProvider` waits
+  up to 60 s for the fixtures and then fails the test.
 - `getExternalFilesDir(null)` of the androidTest context returns `null`; staging files must use the
   target app's context.
 - Kaspresso's `withAllureSupport()` is deprecated upstream; no verified replacement yet.
