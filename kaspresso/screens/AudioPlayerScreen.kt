@@ -1,5 +1,6 @@
 package org.videolan.vlc.kaspresso.screens
 
+import com.kaspersky.components.kautomator.component.text.UiButton
 import com.kaspersky.kaspresso.screens.KScreen
 import io.github.kakaocup.kakao.common.views.KView
 import io.github.kakaocup.kakao.image.KImageView
@@ -21,8 +22,15 @@ object AudioPlayerScreen : KScreen<AudioPlayerScreen>() {
 
     // ======== Expanded Player Controls ========
     val playPauseButton = KImageView { withId(R.id.play_pause) }
-    val nextButton = KImageView { withId(R.id.next) }
-    val previousButton = KImageView { withId(R.id.previous) }
+
+    /**
+     * Held for a second, Next and Previous wind the track instead of changing it (LongSeekListener in AudioPlayer).
+     * An Espresso click waits for an idle main thread between touch down and touch up; on the CI emulator that once
+     * took 7 s and Next became a fast-forward (run 51545716351). Kautomator taps through UiAutomator, which does not.
+     */
+    val nextButton = UiButton { withId(R.id.next) }
+    val previousButton = UiButton { withId(R.id.previous) }
+
     val shuffleButton = KImageView { withId(R.id.shuffle) }
     val repeatButton = KImageView { withId(R.id.repeat) }
 

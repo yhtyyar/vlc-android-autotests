@@ -9,6 +9,7 @@ import io.qameta.allure.kotlin.Story
 import org.junit.Test
 import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.MainScreen
+import org.videolan.vlc.kaspresso.utils.TestMediaProvider
 import org.videolan.vlc.kaspresso.utils.ensureAppIsOpen
 
 /**
@@ -45,7 +46,11 @@ class NavigationTest : KaspressoUITest() {
         "Предусловия: Приложение запущено, виден главный экран\n" +
         "Постусловия: Все табы протестированы"
     )
-    fun switchingBetweenAllTabsWorksSmoothly() = run {
+    fun switchingBetweenAllTabsWorksSmoothly() = before {
+        // With an empty library VLC hides the video grid this test looks for.
+        TestMediaProvider.ensureVideo(this)
+    }.after {
+    }.run {
         step("Предусловие: убедиться что приложение открыто") {
             ensureAppIsOpen()
             device.screenshots.take("nav_start_screen")

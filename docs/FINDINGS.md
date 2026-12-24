@@ -75,6 +75,8 @@ pitfalls I hit. Each item was confirmed from a UI dump, a stack trace or logcat,
      calls `pressHome()` before `ActivityScenarioRule` closes the activity: a watchdog dump of run 50681716548
      showed the instrumentation thread in `Instrumentation.waitForIdleSync()` for 29 minutes. That the
      activity keeps redrawing there is also a hypothesis.
+  4. Checked and ruled out: the library indexing the suite's own recordings. With `.nomedia` in `Documents/` (run
+     51545716300) the audio tests took as long as without it (run 51545716351): 111-139 s and 106-134 s.
   Next step (T3): run with Android Test Orchestrator and `clearPackageData`, so every test starts a fresh
   process, and compare the per-test time.
 - **After `next()` the previous track plays on for a moment.** `PlaylistManager.next()` changes the current index at
@@ -84,6 +86,11 @@ pitfalls I hit. Each item was confirmed from a UI dump, a stack trace or logcat,
   with the time at about 9110 ms, simply how far the second track had played (runs 50812116248, 50828875638). I first
   read that as a position stuck after a seek; it was a race in the test. `awaitTrackPlaying` now asks libvlc which file
   is loaded and how far it is.
+- **A slow tap on Next or Previous winds the track instead of changing it.** `AudioPlayer.LongSeekListener` treats a
+  touch of one second or longer as a seek. An Espresso click waits for an idle main thread between touch down and touch
+  up; in run 51545716351 that took 7 s (`Overslept and turned a tap into a long press`), and the test found the first
+  track at 337 s instead of the second track. A longer `long_press_timeout` does not help, the second is VLC's own
+  limit. The tests tap these two buttons through Kautomator (UiAutomator), which does not wait for idle in between.
 - **Espresso turns a tap into a long press on a loaded emulator.** logcat: `MotionEvents: Overslept and turned
   a tap into a long press`; a card tap in `FileBrowserTest` entered selection mode and the test failed once
   (run 50549012654). Default mode sets `long_press_timeout` to 2000 ms and restores the original value after each test.
@@ -102,7 +109,10 @@ pitfalls I hit. Each item was confirmed from a UI dump, a stack trace or logcat,
   not exist on the running API level (`READ_MEDIA_*` and `POST_NOTIFICATIONS` appear in API 33), so the
   permission list is built from `Build.VERSION.SDK_INT`.
 - Kaspresso's screen recordings land in `/storage/emulated/0/Documents/`, and the VLC media library
-  indexes them as videos. Tests must look for their own fixture by name instead of "any video".
+  indexes them as videos. Tests must look for their own fixture by name instead of "any video". `NavigationTest`
+  silently relied on this: it expects the video grid, which VLC hides when the library is empty, and it failed as soon
+  as the recordings were kept out of the library with a `.nomedia` file (run 51545716300). It now brings its own video,
+  and `scripts/ci_emulator_tests.sh` puts `.nomedia` there.
 - A long-lived emulator accumulates those artifacts and makes a library rescan very slow; `TestMediaProvider` waits
   up to 60 s for the fixtures and then fails the test.
 - `getExternalFilesDir(null)` of the androidTest context returns `null`; staging files must use the
