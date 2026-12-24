@@ -4,9 +4,13 @@
 # also works locally against one connected device after scripts/apply.sh.
 #
 # Usage: scripts/ci_emulator_tests.sh
-# Output: ./ci-artifacts (JUnit XML, Gradle HTML report, logcat, Kaspresso screenshots / video / view dumps from the device).
-# Exit code: the result of the suite. With MUTANT set (docs/MUTATION.md) the app under test has deliberately broken
-# controls, so the player tests are expected to fail and the run is red by design.
+# Input: SUITE=regression (default, every phone test) or smoke (tests annotated with @Smoke),
+#        TEST_CLASS=<class>[,<class>...] to run only these classes, fully qualified, instead of the suite filter.
+# Output: ./ci-artifacts (JUnit XML, Gradle HTML report, logcat, Kaspresso screenshots / video / view dumps from the
+#         device, the run report of scripts/run_report.py in report/).
+# Exit code: the result of the suite; 1 as well when the tests are green but the app crashed or stopped responding,
+# or when no test ran. With MUTANT set (docs/MUTATION.md) the app under test has deliberately broken controls, so the
+# player tests are expected to fail, the run is red by design and logcat does not change the exit code.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,6 +21,35 @@ APP="org.videolan.vlc.debug"
 RESULTS="$UP/application/app/build/outputs/androidTest-results/connected"
 REPORTS="$UP/application/app/build/reports/androidTests/connected"
 ARG="-Pandroid.testInstrumentationRunnerArguments"
+SUITE="${SUITE:-regression}"
+TEST_CLASS="${TEST_CLASS:-}"
+SMOKE="$PKG.suites.Smoke"
+
+# The TV tests live in a subpackage and would run on the phone too; they have their own script.
+FILTER=("$ARG.package=$PKG" "$ARG.notPackage=$PKG.tests.tv")
+case "$SUITE" in
+    regression) LIMIT=45m ;;
+    smoke)
+        LIMIT=20m
+        FILTER+=("$ARG.annotation=$SMOKE")
+        ;;
+    *)
+        echo "::error::unknown SUITE '$SUITE': use smoke or regression" >&2
+        exit 2
+        ;;
+esac
+if [[ -n "$TEST_CLASS" ]]; then
+    if [[ ! "$TEST_CLASS" =~ ^[A-Za-z0-9_.#,]+$ ]]; then
+        echo "::error::TEST_CLASS must be a comma list of class names (or class#method), got '$TEST_CLASS'" >&2
+        exit 2
+    fi
+    FILTER=("$ARG.class=$TEST_CLASS")
+    SUITE="classes: $TEST_CLASS"
+elif [[ "$SUITE" == smoke ]] && ! grep -rqs "annotation class Smoke" "$ROOT/kaspresso"; then
+    # The runner drops an annotation filter it cannot load and runs everything, so check it here.
+    echo "::error::SUITE=smoke, but there is no 'annotation class Smoke' in kaspresso/" >&2
+    exit 2
+fi
 
 rm -rf "$OUT"
 mkdir -p "$OUT"
@@ -25,6 +58,13 @@ mkdir -p "$OUT"
 # run 50818316404: 21 of 26 tests failed before touching VLC. The framework hides such dialogs with this flag;
 # the ANR itself still lands in logcat.
 adb shell settings put global hide_error_dialogs 1 || true
+
+# What the report says the run was.
+{
+    echo "suite: $SUITE"
+    echo "api level: $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+    echo "product: $(adb shell getprop ro.product.name | tr -d '\r')"
+} > "$OUT/device.txt" 2>&1
 
 adb logcat -c || true
 adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
@@ -57,9 +97,11 @@ run_suite() {
     mkdir -p "$OUT/$name"
     snapshot_loop "$OUT/$name" &
     local snap_pid=$!
+    date +%s > "$OUT/$name/started"
     timeout --kill-after=30s "$limit" gradle -p "$UP" :application:app:connectedDebugAndroidTest \
         --console=plain -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true "$@"
     local rc=$?
+    date +%s > "$OUT/$name/finished"
     pkill -P "$snap_pid" 2>/dev/null || true
     kill "$snap_pid" 2>/dev/null || true
     echo "::endgroup::"
@@ -85,7 +127,7 @@ adb shell appops set --uid "$APP" MANAGE_EXTERNAL_STORAGE allow || true
 adb shell mkdir -p /sdcard/Documents
 adb shell touch /sdcard/Documents/.nomedia
 
-run_suite main 45m "$ARG.package=$PKG"
+run_suite main "$LIMIT" "${FILTER[@]}"
 MAIN_RC=$?
 
 # Kaspresso screenshots, view dumps, logcat and video per test. Their location depends on the Kaspresso version
@@ -97,8 +139,13 @@ adb pull /sdcard/googletest "$OUT/device/googletest" >/dev/null 2>&1 || true
 kill "$LOGCAT_PID" 2>/dev/null || true
 grep -a "MainLooperWatchdog" "$OUT/logcat.txt" > "$OUT/main-looper-watchdog.txt" 2>/dev/null || true
 [[ -s "$OUT/main-looper-watchdog.txt" ]] || rm -f "$OUT/main-looper-watchdog.txt"
-python3 "$ROOT/scripts/junit_summary.py" "$OUT" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+# A green suite can hide a crash or an ANR of the app, so they fail the run. Not in a mutation run, which is red anyway.
+FAIL_ON=crash,anr,empty
+[[ -n "${MUTANT:-}" ]] && FAIL_ON=
+python3 "$ROOT/scripts/run_report.py" "$OUT" --fail-on "$FAIL_ON" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+REPORT_RC=${PIPESTATUS[0]}
 if [[ -n "${MUTANT:-}" ]]; then
     echo -e "\n**Mutation run (\`$MUTANT\`):** the app was built with broken controls, failures of the tests that use them are expected (docs/MUTATION.md)." >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 fi
-exit "$MAIN_RC"
+[[ $MAIN_RC -ne 0 ]] && exit "$MAIN_RC"
+exit "$REPORT_RC"

@@ -45,9 +45,12 @@ gradle -p "$UP" :application:app:installDebug --console=plain -q
 adb shell appops set --uid "$APP" MANAGE_EXTERNAL_STORAGE allow || true
 
 echo "::group::Android TV suite"
+mkdir -p "$OUT/tv"
+date +%s > "$OUT/tv/started"
 timeout --kill-after=30s "$LIMIT" gradle -p "$UP" :application:app:connectedDebugAndroidTest \
     --console=plain -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true "$ARG.package=$PKG"
 RC=$?
+date +%s > "$OUT/tv/finished"
 echo "::endgroup::"
 if [[ $RC -eq 124 || $RC -eq 137 ]]; then
     echo "::error::the Android TV suite was killed after $LIMIT (hang)"
@@ -63,5 +66,5 @@ mkdir -p "$OUT/device"
 adb pull /sdcard/Documents "$OUT/device/Documents" >/dev/null 2>&1 || true
 
 kill "$LOGCAT_PID" 2>/dev/null || true
-python3 "$ROOT/scripts/junit_summary.py" "$OUT" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+python3 "$ROOT/scripts/run_report.py" "$OUT" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 exit "$RC"
