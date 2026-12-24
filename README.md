@@ -70,6 +70,25 @@ versus actual, the artifact that shows it, severity and a "done when". They desc
 commit, not this suite, and they are filed here rather than upstream: I have only reproduced them on an emulator.
 The rest of the notes, including the test-infrastructure pitfalls, stay in `docs/FINDINGS.md`.
 
+## Kaspresso, not bare Espresso
+
+Kaspresso is Espresso underneath, so the question is what it adds. Every item below is something this suite
+actually ran into; the file is where it is solved.
+
+| What bare Espresso does | What the suite does instead |
+|---|---|
+| `Thread.sleep` around anything asynchronous, because there is no idling resource for the playback service | `flakySafely` retries the assertion until the service reports the state (`utils/PlaybackProbe.kt`), `continuously` checks that a paused track *stays* put. CI fails the build on a sleep (`scripts/lint_tests.sh`) |
+| `onView(allOf(withId(...), isDescendantOfA(...)))` repeated in every test | The view is named once as a Page Object (`screens/`) and used through Kakao. Only four matchers are hand-written, and they are the ones Kakao has no word for (`matchers/VlcMatchers.kt`) |
+| A tap on Next that the loaded emulator turns into a long press, because Espresso waits for an idle main thread between touch down and touch up | The same two buttons are driven through Kautomator (UiAutomator), which does not wait for idle. This is a real VLC behaviour, written up as [issue #4](https://github.com/yhtyyar/vlc-android-autotests/issues/4) |
+| No way to stage a lost network, an incoming call or a rotation from inside the test process | `device.network`, `device.phone` and `device.exploit` do it from the host (TC-010 … TC-012). This is the part of a media player that breaks in the field and that bare Espresso cannot reach at all |
+| A failure is a stack trace: "no view matches" — of a screen nobody can see any more | Every step is named (`step("...")`), screenshotted, and on failure the view hierarchy is dumped next to the screenshot (`KaspressoConfig.kt`), so a wrong matcher is told apart from a screen that is genuinely wrong |
+| A system dialog ("isn't responding", a permission prompt) silently fails the next assertion | Kaspresso's system-dialogs safety closes them; the permissions the API level actually has are granted before the activity starts (`KaspressoUITest.kt`) |
+| The test reads as code | The test reads as a manual test case: numbered steps with Allure annotations, so the report is the same artifact a manual tester would hand over |
+
+Two of the interruption tests need Kaspresso's ADB server (`adbserver-desktop.jar`) on the host, which no pipeline
+here starts. They are skipped with the reason in the report rather than passing quietly — the same rule the rest of
+the suite follows: a test that did not really run must not look green.
+
 ## Layout
 
 ```
