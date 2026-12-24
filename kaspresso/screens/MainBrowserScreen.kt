@@ -1,10 +1,8 @@
 package org.videolan.vlc.kaspresso.screens
 
-import androidx.recyclerview.widget.RecyclerView
-import androidx.test.espresso.action.ViewActions.click
-import androidx.test.espresso.contrib.RecyclerViewActions
 import com.kaspersky.kaspresso.screens.KScreen
 import io.github.kakaocup.kakao.common.views.KView
+import io.github.kakaocup.kakao.recycler.KRecyclerView
 import org.videolan.vlc.R
 
 /**
@@ -26,12 +24,14 @@ object MainBrowserScreen : KScreen<MainBrowserScreen>() {
      * Открывает первое хранилище в секции Storages. Клик по самой секции (TitleListView)
      * никуда не ведёт: обработчик висит на карточках внутренней RecyclerView (R.id.list).
      */
-    fun openFirstStorage() {
-        storagesList.act { RecyclerViewActions.actionOnItemAtPosition<RecyclerView.ViewHolder>(0, click()) }
-    }
+    fun openFirstStorage() = storagesList.emptyFirstChild { click() }
 
-    private val storagesList = KView {
-        withId(R.id.list)
-        isDescendantOfA { withId(R.id.local_browser_entry) }
-    }
+    // The cards carry no id of their own, so they are addressed by position inside the list.
+    private val storagesList = KRecyclerView(
+        builder = {
+            withId(R.id.list)
+            isDescendantOfA { withId(R.id.local_browser_entry) }
+        },
+        itemTypeBuilder = {}
+    )
 }

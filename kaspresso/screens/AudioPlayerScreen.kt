@@ -72,4 +72,10 @@ object AudioPlayerScreen : KScreen<AudioPlayerScreen>() {
         isDescendantOfA { withId(R.id.content_layout) }
         isDisplayed()
     }
+
+    /**
+     * The bottom sheet that holds the player. It is on screen both as the mini player and expanded, so a check
+     * after a configuration change can use it without knowing which of the two the app restored.
+     */
+    val playerContainer = KView { withId(R.id.audio_player_container) }
 }
