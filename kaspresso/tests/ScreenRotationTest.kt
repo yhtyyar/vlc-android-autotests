@@ -83,8 +83,12 @@ class ScreenRotationTest : KaspressoUITest() {
     }
 
     /** The orientation the app is laid out in right now, read from the activity that is on screen. */
-    private fun BaseTestContext.appOrientation(): Int =
-        device.activities.getResumed().resources.configuration.orientation
+    private fun BaseTestContext.appOrientation(): Int {
+        val resumed = checkNotNull(device.activities.getResumed()) {
+            "no activity of the app is resumed: the rotation left VLC in the background"
+        }
+        return resumed.resources.configuration.orientation
+    }
 
     /** Turns the screen away from the orientation it is in, and waits until the app is laid out in the other one. */
     @Suppress("DEPRECATION") // UiDevice.setOrientationLeft/Natural: deprecated in UiAutomator 2.3, present in 2.2 too

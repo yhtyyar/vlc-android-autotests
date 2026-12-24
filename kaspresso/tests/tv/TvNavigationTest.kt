@@ -58,9 +58,12 @@ class TvNavigationTest : TvUITest() {
     fun dpadWalksTheRowsWithoutLosingFocus() = run {
         step("Wait for the TV home screen") { TvMainScreen.awaitLoaded(this) }
 
-        val visited = step("Press Down five times and note what is focused after each press") {
-            val start = Remote.awaitFocusLabel(this)
-            listOf(start) + Remote.pressRepeatedly(this, Key.DOWN, 5)
+        // Collected into a list declared here: Kaspresso's step() is a reporting block, not an expression
+        // whose value can be taken.
+        val visited = mutableListOf<String>()
+        step("Press Down five times and note what is focused after each press") {
+            visited += Remote.awaitFocusLabel(this)
+            visited += Remote.pressRepeatedly(this, Key.DOWN, 5)
         }
 
         step("Every press left something focused") {
@@ -112,8 +115,9 @@ class TvNavigationTest : TvUITest() {
     fun backReturnsTheFocusToTheCardItLeftFrom() = run {
         step("Wait for the TV home screen") { TvMainScreen.awaitLoaded(this) }
 
-        val cardLabel = step("Walk down to the \"$settingsLabel\" card") {
-            focusCard(settingsLabel)
+        var cardLabel = ""
+        step("Walk down to the \"$settingsLabel\" card") {
+            cardLabel = focusCard(settingsLabel)
         }
 
         step("Open it with the centre key") {
