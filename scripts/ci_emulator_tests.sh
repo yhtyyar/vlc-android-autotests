@@ -80,6 +80,11 @@ run_suite() {
 gradle -p "$UP" :application:app:installDebug --console=plain -q
 adb shell appops set --uid "$APP" MANAGE_EXTERNAL_STORAGE allow || true
 
+# Kaspresso records every test into /sdcard/Documents. VLC scans the storage while the tests run, so without this
+# marker its library keeps indexing the suite's own videos.
+adb shell mkdir -p /sdcard/Documents
+adb shell touch /sdcard/Documents/.nomedia
+
 run_suite main 45m "$ARG.package=$PKG"
 MAIN_RC=$?
 
