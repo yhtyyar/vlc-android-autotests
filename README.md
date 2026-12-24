@@ -61,8 +61,20 @@ that flag both are skipped by an assumption rather than failed, and they are not
 such daemon. TC-010 needs nothing: it asks the ADB server to rotate the device when one is there, and falls back to
 UiAutomator's own rotation when it is not.
 
-Not covered: Android TV (D-pad) navigation, equalizer, subtitles, playlist creation. Playlist creation has no
-standalone flow in the app, only the "Add to playlist" context menu, which the upstream Espresso tests already cover.
+### Android TV
+
+VLC ships one APK, and on a television its launcher entry is `MainTvActivity`, the leanback UI of the upstream
+`application/television` module the app module already depends on. Seven more tests (TC-101 ... TC-107) drive that
+UI with a remote control instead of a finger: where the focus is after each key, whether it is visible, whether
+Back returns it to the card it left, whether the centre key and the media key reach the playback service, and
+whether any burst of keys can leave the screen with nothing focused. On a television an element the D-pad cannot
+reach does not exist, and none of that is reachable with `click()`. What is covered, how it is written and what has
+not been verified by a run is in [`docs/ANDROID_TV.md`](docs/ANDROID_TV.md); the workflow is manual
+(`.github/workflows/emulator-tv.yml`), because it is a second emulator run as long as the phone one.
+
+Not covered: equalizer, subtitles, playlist creation, TV search (`MainTvFragment` shows the search orb only with
+Play Services, which a plain `android-tv` image has not). Playlist creation has no standalone flow in the app, only
+the "Add to playlist" context menu, which the upstream Espresso tests already cover.
 
 Six of the app-facing findings are written up as bug reports in
 [Issues](https://github.com/yhtyyar/vlc-android-autotests/issues?q=is%3Aissue+label%3Aupstream): steps, expected
@@ -104,6 +116,9 @@ kaspresso/                       copied into org.videolan.vlc.kaspresso of the u
   utils/MainLooperWatchdog.kt    logs what the main thread is doing when a test runs longer than 90 s
   utils/AdbServerSupport.kt      skips the tests that need Kaspresso's ADB server when the host is not running one
   tests/                         TC-xxx test classes
+  tv/                            Android TV: TvUITest (MainTvActivity) and Remote (the D-pad, focus queries)
+  screens/tv/                    Page Object of the leanback home screen
+  tests/tv/                      TC-101 ... TC-107, the remote-control tests
 patches/build.gradle.patch       adds Kaspresso / Allure dependencies to application/app/build.gradle
 patches/mutants/                 deliberately broken app builds for mutation runs (noop-controls)
 scripts/apply.sh                 fetches pinned upstream, applies the patch, copies tests, generates media
@@ -111,13 +126,16 @@ scripts/gen_media.sh             ffmpeg: 640x360 test-pattern video, three sine-
 scripts/lint_tests.sh            the static rules all three CIs check: no sleep, no raw onView
 scripts/run_with_recording.sh    runs tests on a connected device with screenrecord and Allure results pull
 scripts/ci_emulator_tests.sh     CI: runs the suite on the booted emulator, collects JUnit XML, logcat, screenshots
+scripts/ci_emulator_tv_tests.sh  CI: the Android TV part of the suite on a leanback emulator
 scripts/ci_setup_android.sh      CI: commandline tools, Gradle and OS packages on a bare container
 scripts/boot_emulator.sh         CI: creates and boots the AVD and waits until it is usable (GitLab, Jenkins)
 scripts/junit_summary.py         CI: JUnit XML -> Markdown table for the job summary
 docs/FINDINGS.md                 what I found in VLC and in the test setup while writing the suite
 docs/MUTATION.md                 mutation run: does the suite fail when the player controls do nothing
 docs/CI.md                       the three pipelines side by side, and what is not verified by a run
-.github/workflows/               GitHub Actions: ci.yml (static check, compile), emulator.yml (suite)
+docs/ANDROID_TV.md               what the TV suite covers, why focus is the subject, what is unverified
+.github/workflows/               GitHub Actions: ci.yml (static check, compile), emulator.yml (suite),
+                                 emulator-tv.yml (the TV suite, manual)
 .gitlab-ci.yml                   GitLab CI: the same stages, the emulator run manual or scheduled
 Jenkinsfile                      Jenkins: the same stages, parameters API_LEVEL / MUTANT / RUN_EMULATOR
 ```
