@@ -1,11 +1,10 @@
 package org.videolan.vlc.kaspresso.screens
 
-import androidx.test.espresso.ViewAssertion
 import com.kaspersky.kaspresso.screens.KScreen
 import io.github.kakaocup.kakao.common.views.KView
 import io.github.kakaocup.kakao.recycler.KRecyclerView
-import org.junit.Assert.assertFalse
 import org.videolan.vlc.R
+import org.videolan.vlc.kaspresso.matchers.cannotScrollVertically
 
 /**
  * Page Object для экрана настроек (PreferencesActivity / PreferencesFragment).
@@ -29,11 +28,11 @@ object SettingsScreen : KScreen<SettingsScreen>() {
 
     fun assertListStartIsShown() = assertListCannotScroll(-1)
 
-    /** [direction] as in View.canScrollVertically: 1 = down, -1 = up. */
-    private fun assertListCannotScroll(direction: Int) = preferencesList.assert {
-        ViewAssertion { view, noView ->
-            if (view == null) throw noView
-            assertFalse("the settings list can still scroll (direction $direction)", view.canScrollVertically(direction))
-        }
+    /**
+     * [direction] as in View.canScrollVertically: 1 = down, -1 = up. Through Kakao, so the check is retried
+     * by Kaspresso while the list is still settling after the scroll that led to it.
+     */
+    private fun assertListCannotScroll(direction: Int) = preferencesList.matches {
+        withMatcher(cannotScrollVertically(direction))
     }
 }
