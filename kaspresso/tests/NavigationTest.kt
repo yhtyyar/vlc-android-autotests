@@ -9,6 +9,8 @@ import io.qameta.allure.kotlin.Story
 import org.junit.Test
 import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.MainScreen
+import org.videolan.vlc.kaspresso.utils.TestMediaProvider
+import org.videolan.vlc.kaspresso.utils.ensureAppIsOpen
 
 /**
  * Тест-кейс: Навигация по основным разделам приложения
@@ -44,7 +46,11 @@ class NavigationTest : KaspressoUITest() {
         "Предусловия: Приложение запущено, виден главный экран\n" +
         "Постусловия: Все табы протестированы"
     )
-    fun switchingBetweenAllTabsWorksSmoothly() = run {
+    fun switchingBetweenAllTabsWorksSmoothly() = before {
+        // With an empty library VLC hides the video grid this test looks for.
+        TestMediaProvider.ensureVideo(this)
+    }.after {
+    }.run {
         step("Предусловие: убедиться что приложение открыто") {
             ensureAppIsOpen()
             device.screenshots.take("nav_start_screen")
@@ -54,7 +60,6 @@ class NavigationTest : KaspressoUITest() {
         step("TAB: Video — проверить что отображается контент") {
             MainScreen {
                 videoTab.click()
-                Thread.sleep(1000) // Ждём анимацию переключения
                 flakySafely { videoGridList.isVisible() }
             }
             device.screenshots.take("nav_video_tab")
@@ -64,7 +69,6 @@ class NavigationTest : KaspressoUITest() {
         step("TAB: Audio — переключиться и проверить контент") {
             MainScreen {
                 audioTab.click()
-                Thread.sleep(1000) // Ждём анимацию переключения
                 flakySafely { audioList.isVisible() }
             }
             device.screenshots.take("nav_audio_tab")
@@ -74,7 +78,6 @@ class NavigationTest : KaspressoUITest() {
         step("TAB: Browse — переключиться и проверить контент") {
             MainScreen {
                 directoriesTab.click()
-                Thread.sleep(1000) // Ждём анимацию переключения
                 flakySafely { fragmentPlaceholder.isVisible() }
             }
             device.screenshots.take("nav_browse_tab")
@@ -84,7 +87,6 @@ class NavigationTest : KaspressoUITest() {
         step("TAB: Playlists — переключиться и проверить контент") {
             MainScreen {
                 playlistsTab.click()
-                Thread.sleep(1000) // Ждём анимацию переключения
                 flakySafely { fragmentPlaceholder.isVisible() }
             }
             device.screenshots.take("nav_playlists_tab")
@@ -94,7 +96,6 @@ class NavigationTest : KaspressoUITest() {
         step("TAB: More — переключиться и проверить контент") {
             MainScreen {
                 moreTab.click()
-                Thread.sleep(1000) // Ждём анимацию переключения
                 // На More нет стандартного RecyclerView — проверяем что placeholder виден
                 flakySafely { fragmentPlaceholder.isVisible() }
             }
@@ -105,7 +106,6 @@ class NavigationTest : KaspressoUITest() {
         step("TAB: Вернуться на Video — проверить что контент восстановился") {
             MainScreen {
                 videoTab.click()
-                Thread.sleep(1000) // Ждём анимацию переключения
                 flakySafely { videoGridList.isVisible() }
             }
             device.screenshots.take("nav_back_to_video_tab")

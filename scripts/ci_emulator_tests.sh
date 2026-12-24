@@ -5,9 +5,8 @@
 #
 # Usage: scripts/ci_emulator_tests.sh
 # Output: ./ci-artifacts (JUnit XML, Gradle HTML report, logcat, Kaspresso screenshots / video / view dumps from the device).
-# Exit code: the result of the main suite. AudioPlaybackTest (TC-004) is excluded from it: it still fails at the
-# Shuffle step (shuffle button visibility, docs/FINDINGS.md). RUN_AUDIO_TEST=true runs it separately with a
-# 10 min limit; its result is reported but does not change the exit code.
+# Exit code: the result of the suite. With MUTANT set (docs/MUTATION.md) the app under test has deliberately broken
+# controls, so the player tests are expected to fail and the run is red by design.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,6 +20,11 @@ ARG="-Pandroid.testInstrumentationRunnerArguments"
 
 rm -rf "$OUT"
 mkdir -p "$OUT"
+
+# A system "isn't responding" dialog (the launcher, busy right after boot) covered the screen for the whole
+# run 50818316404: 21 of 26 tests failed before touching VLC. The framework hides such dialogs with this flag;
+# the ANR itself still lands in logcat.
+adb shell settings put global hide_error_dialogs 1 || true
 
 adb logcat -c || true
 adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
@@ -76,14 +80,13 @@ run_suite() {
 gradle -p "$UP" :application:app:installDebug --console=plain -q
 adb shell appops set --uid "$APP" MANAGE_EXTERNAL_STORAGE allow || true
 
-run_suite main 20m "$ARG.package=$PKG" "$ARG.notClass=$PKG.tests.AudioPlaybackTest"
+# Kaspresso records every test into /sdcard/Documents. VLC scans the storage while the tests run, so without this
+# marker its library keeps indexing the suite's own videos.
+adb shell mkdir -p /sdcard/Documents
+adb shell touch /sdcard/Documents/.nomedia
+
+run_suite main 45m "$ARG.package=$PKG"
 MAIN_RC=$?
-if [[ "${RUN_AUDIO_TEST:-false}" == "true" ]]; then
-    run_suite audio 10m "$ARG.class=$PKG.tests.AudioPlaybackTest"
-else
-    AUDIO_NOTE="TC-004 AudioPlaybackTest was not run (opt-in): it still fails at the Shuffle step, see docs/FINDINGS.md."
-    echo "$AUDIO_NOTE"
-fi
 
 # Kaspresso screenshots, view dumps, logcat and video per test. Their location depends on the Kaspresso version
 # and API level, so pull every known place; missing ones are not an error.
@@ -95,5 +98,7 @@ kill "$LOGCAT_PID" 2>/dev/null || true
 grep -a "MainLooperWatchdog" "$OUT/logcat.txt" > "$OUT/main-looper-watchdog.txt" 2>/dev/null || true
 [[ -s "$OUT/main-looper-watchdog.txt" ]] || rm -f "$OUT/main-looper-watchdog.txt"
 python3 "$ROOT/scripts/junit_summary.py" "$OUT" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
-[[ -n "${AUDIO_NOTE:-}" ]] && echo -e "\n$AUDIO_NOTE" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+if [[ -n "${MUTANT:-}" ]]; then
+    echo -e "\n**Mutation run (\`$MUTANT\`):** the app was built with broken controls, failures of the tests that use them are expected (docs/MUTATION.md)." >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+fi
 exit "$MAIN_RC"

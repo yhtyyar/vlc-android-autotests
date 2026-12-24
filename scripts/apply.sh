@@ -3,6 +3,9 @@
 #
 # Usage: scripts/apply.sh [dest-dir]     (default: ./upstream)
 # Safe to re-run: the clone and the patch are only done once, tests and media are refreshed.
+#
+# MUTANT=<name> additionally applies patches/mutants/<name>.patch: the app under test gets deliberately broken
+# controls, to prove the tests can fail (docs/MUTATION.md). Never set it for a normal run.
 set -euo pipefail
 
 # Pinned upstream commit (github.com/videolan/vlc-android mirror of code.videolan.org).
@@ -35,6 +38,17 @@ if git -C "$DEST" apply --reverse --check "$ROOT/patches/build.gradle.patch" 2>/
     echo "build.gradle patch already applied"
 else
     git -C "$DEST" apply "$ROOT/patches/build.gradle.patch"
+fi
+
+MUTANT="${MUTANT:-}"
+if [[ -n "$MUTANT" ]]; then
+    [[ "$MUTANT" =~ ^[a-z0-9-]+$ && -f "$ROOT/patches/mutants/$MUTANT.patch" ]] || { echo "unknown mutant: $MUTANT" >&2; exit 1; }
+    if git -C "$DEST" apply --reverse --check "$ROOT/patches/mutants/$MUTANT.patch" 2>/dev/null; then
+        echo "mutant $MUTANT already applied"
+    else
+        git -C "$DEST" apply "$ROOT/patches/mutants/$MUTANT.patch"
+        echo "MUTANT $MUTANT applied: the app under test is deliberately broken"
+    fi
 fi
 
 rm -rf "${DEST:?}/$TEST_DIR"

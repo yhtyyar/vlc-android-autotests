@@ -12,6 +12,7 @@ import org.videolan.vlc.kaspresso.screens.EqualizerScreen
 import org.videolan.vlc.kaspresso.screens.MainScreen
 import org.videolan.vlc.kaspresso.screens.MoreScreen
 import org.videolan.vlc.kaspresso.screens.SettingsScreen
+import org.videolan.vlc.kaspresso.utils.ensureAppIsOpen
 
 /**
  * Тест-кейс: Навигация по настройкам приложения
@@ -50,7 +51,6 @@ class SettingsTest : KaspressoUITest() {
         step("ШАГ 1: Перейти на вкладку More") {
             MainScreen {
                 moreTab.click()
-                Thread.sleep(1000)
             }
             device.screenshots.take("settings_step1_more_tab")
         }
@@ -58,15 +58,16 @@ class SettingsTest : KaspressoUITest() {
         step("ШАГ 2: Открыть Settings") {
             MoreScreen {
                 settingsButton.click()
-                Thread.sleep(2000)
             }
             device.screenshots.take("settings_step2_settings_opened")
         }
 
         step("ШАГ 3: Проверка видимости списка настроек") {
             SettingsScreen {
-                preferencesList.isVisible()
-                toolbar.isVisible()
+                flakySafely {
+                    preferencesList.isVisible()
+                    toolbar.isVisible()
+                }
             }
             device.screenshots.take("settings_step3_list_visible")
         }
@@ -74,7 +75,7 @@ class SettingsTest : KaspressoUITest() {
         step("ШАГ 4: Прокрутить список вниз") {
             SettingsScreen {
                 preferencesList.scrollToEnd()
-                Thread.sleep(1000)
+                assertListEndIsShown()
             }
             device.screenshots.take("settings_step4_scrolled_down")
         }
@@ -82,16 +83,15 @@ class SettingsTest : KaspressoUITest() {
         step("ШАГ 5: Прокрутить список вверх (возврат к началу)") {
             SettingsScreen {
                 preferencesList.scrollTo(0)
-                Thread.sleep(1000)
+                assertListStartIsShown()
             }
             device.screenshots.take("settings_step5_scrolled_up")
         }
 
         step("ШАГ 6: Нажать Back — вернуться к меню More") {
-            androidx.test.espresso.Espresso.pressBack()
-            Thread.sleep(1500)
+            SettingsScreen.pressBack()
             MoreScreen {
-                settingsButton.isVisible()
+                flakySafely { settingsButton.isVisible() }
             }
             device.screenshots.take("settings_step6_back_to_more")
         }

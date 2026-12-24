@@ -13,10 +13,10 @@ on:
       - '.github/workflows/emulator.yml'
   workflow_dispatch:
     inputs:
-      audio:
-        description: "Also run AudioPlaybackTest (TC-004, opt-in: still fails at the Shuffle step)"
-        type: boolean
-        default: false
+      mutant:
+        description: "Mutation run: build the app with deliberately broken controls (patches/mutants/<name>.patch, e.g. noop-controls). The run is expected to be red; see docs/MUTATION.md. Leave empty for a normal run."
+        type: string
+        default: ''
 
 concurrency:
   group: emulator-${{ github.ref }}
@@ -50,6 +50,8 @@ jobs:
           cache-read-only: false
 
       - name: Apply tests onto pinned upstream VLC for Android
+        env:
+          MUTANT: ${{ inputs.mutant }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
@@ -116,7 +118,7 @@ jobs:
           disable-animations: true
           script: scripts/ci_emulator_tests.sh
         env:
-          RUN_AUDIO_TEST: ${{ inputs.audio || false }}
+          MUTANT: ${{ inputs.mutant }}
 
       - name: Upload test results, logcat and device artifacts
         if: always()

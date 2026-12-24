@@ -7,13 +7,14 @@ import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
-import org.videolan.medialibrary.interfaces.Medialibrary
+import com.kaspersky.kaspresso.testcases.core.testcontext.BaseTestContext
 import java.io.File
+import org.videolan.medialibrary.interfaces.Medialibrary
 
 /**
  * Puts the generated sample media (application/app/src/androidTest/assets/media/, see
  * scripts/gen_media.sh) into /sdcard/Download/kaspresso_test_media so playback tests exercise
- * real content instead of skipping via Assume. Assets are read through the androidTest APK's
+ * real content (a missing fixture fails the test, nothing is skipped). Assets are read through the androidTest APK's
  * own context (only it has them); see [pushAsset] for how the file reaches shared storage.
  */
 object TestMediaProvider {
@@ -23,29 +24,41 @@ object TestMediaProvider {
     private const val SUBDIR = "kaspresso_test_media"
     private const val DEVICE_DIR = "/sdcard/Download/$SUBDIR"
 
-    fun pushVideo(): File = pushAsset("sample_video.mp4")
+    private const val VIDEO = "sample_video.mp4"
 
-    // Two distinct tracks so "skip to next" tests have somewhere real to go.
-    fun pushAudio(): List<File> = listOf(pushAsset("sample_audio.mp3"), pushAsset("sample_audio_2.mp3"))
+    // Three distinct tracks: "next" needs somewhere to go, and the app offers shuffle only for more than
+    // two queued tracks (PlaylistManager.canShuffle() = size > 2).
+    private val AUDIO = listOf("sample_audio.mp3", "sample_audio_2.mp3", "sample_audio_3.mp3")
+
+    /** Makes the sample video available in the media library; does nothing when it is already indexed. */
+    fun ensureVideo(test: BaseTestContext) = ensure(test, listOf(VIDEO)) { videoIndexed(it) }
+
+    /** Makes the sample tracks available in the media library; does nothing when they are already indexed. */
+    fun ensureAudio(test: BaseTestContext) = ensure(test, AUDIO) { audioIndexed(it) }
+
+    private fun videoIndexed(fileName: String) = Medialibrary.getInstance()
+        .getPagedVideos(Medialibrary.SORT_DEFAULT, false, true, false, 500, 0)
+        .any { it.uri.toString().endsWith("/$fileName") }
+
+    private fun audioIndexed(fileName: String) = Medialibrary.getInstance()
+        .getPagedAudio(Medialibrary.SORT_DEFAULT, false, true, false, 500, 0)
+        .any { it.uri.toString().endsWith("/$fileName") }
 
     /**
-     * Asks the media library to look for new files (reload = discovery of all entry points) and
-     * blocks until it is idle again, bounded by [maxWaitMs] (on a long-lived device with many
-     * Kaspresso artifacts under Documents/ the walk has taken minutes).
+     * Writing the files and scanning takes up to half a minute, so a fixture the library already has (an earlier
+     * test of the same run put it there) is left alone.
      *
-     * forceRescan() was used before: it re-parses media already in the database and does not
-     * discover new files — on the CI emulator a freshly written sample_video was never indexed.
-     * The request is asynchronous, so first wait briefly for the library to report it is working.
+     * reload() looks for new files in all entry points. forceRescan() was used before: it re-parses media already
+     * in the database and never found a freshly written file on the CI emulator. The request is asynchronous,
+     * so wait for the result that matters: the library lists the files.
      */
-    fun rescanAndAwait(maxWaitMs: Long = 30_000) {
-        val medialibrary = Medialibrary.getInstance()
-        medialibrary.reload()
-        val start = System.currentTimeMillis()
-        while (!medialibrary.isWorking && System.currentTimeMillis() - start < 3_000) {
-            Thread.sleep(100)
-        }
-        while (medialibrary.isWorking && System.currentTimeMillis() - start < maxWaitMs) {
-            Thread.sleep(200)
+    private fun ensure(test: BaseTestContext, fileNames: List<String>, indexed: (String) -> Boolean) {
+        if (fileNames.all(indexed)) return
+        fileNames.forEach { pushAsset(test.device.uiDevice, it) }
+        Medialibrary.getInstance().reload()
+        test.flakySafely(timeoutMs = 60_000, failureMessage = "The media library does not list the test media") {
+            val missing = fileNames.filterNot(indexed)
+            if (missing.isNotEmpty()) throw AssertionError("missing: $missing")
         }
     }
 
@@ -56,15 +69,15 @@ object TestMediaProvider {
      * shell cannot read other apps' Android/data there, and MediaProvider logged AccessDeniedException
      * for the target, so the playback tests were skipped with "not in the media library".
      */
-    private fun pushAsset(assetName: String): File {
+    private fun pushAsset(device: UiDevice, assetName: String): File {
         val target = File(DEVICE_DIR, assetName)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) writeViaMediaStore(assetName) else copyViaShell(assetName)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) writeViaMediaStore(device, assetName) else copyViaShell(device, assetName)
         check(target.exists() && target.length() > 0) { "Test media was not written: $target" }
         return target
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
-    private fun writeViaMediaStore(assetName: String) {
+    private fun writeViaMediaStore(device: UiDevice, assetName: String) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val resolver = instrumentation.targetContext.contentResolver
         val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
@@ -72,7 +85,7 @@ object TestMediaProvider {
 
         // A copy left by an earlier run would make MediaStore save the new one as "name (1).ext",
         // and the tests look the file up by its exact name.
-        UiDevice.getInstance(instrumentation).executeShellCommand("rm -f $DEVICE_DIR/$assetName")
+        device.executeShellCommand("rm -f $DEVICE_DIR/$assetName")
         resolver.delete(
             collection,
             "${MediaStore.MediaColumns.RELATIVE_PATH}=? AND ${MediaStore.MediaColumns.DISPLAY_NAME}=?",
@@ -92,9 +105,8 @@ object TestMediaProvider {
     }
 
     /** Android 9 and older: stage in the app's external dir, then shell `cp` into Download. */
-    private fun copyViaShell(assetName: String) {
+    private fun copyViaShell(device: UiDevice, assetName: String) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val device = UiDevice.getInstance(instrumentation)
 
         val localCopy = File(instrumentation.targetContext.getExternalFilesDir(null), assetName)
         instrumentation.context.assets.open("$ASSET_DIR/$assetName").use { input ->

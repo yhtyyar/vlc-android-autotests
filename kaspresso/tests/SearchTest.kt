@@ -1,8 +1,5 @@
 package org.videolan.vlc.kaspresso.tests
 
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.typeText
-import androidx.test.espresso.matcher.ViewMatchers.withId
 import io.qameta.allure.kotlin.Description
 import io.qameta.allure.kotlin.Epic
 import io.qameta.allure.kotlin.Feature
@@ -10,9 +7,9 @@ import io.qameta.allure.kotlin.Severity
 import io.qameta.allure.kotlin.SeverityLevel
 import io.qameta.allure.kotlin.Story
 import org.junit.Test
-import org.videolan.vlc.R
 import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.MainScreen
+import org.videolan.vlc.kaspresso.utils.ensureAppIsOpen
 
 /**
  * Тест-кейс: Поиск медиафайлов через поисковую строку
@@ -52,7 +49,6 @@ class SearchTest : KaspressoUITest() {
         step("ШАГ 1: Убедиться что находимся на вкладке Video") {
             MainScreen {
                 videoTab.click()
-                Thread.sleep(500)
             }
             device.screenshots.take("search_step1_video_tab")
         }
@@ -61,22 +57,21 @@ class SearchTest : KaspressoUITest() {
             MainScreen {
                 flakySafely { searchButton.isVisible() }
                 searchButton.click()
-                Thread.sleep(1000)
             }
             device.screenshots.take("search_step2_search_opened")
         }
 
         step("ШАГ 3: Ввод поискового запроса") {
-            // SearchAutoComplete — поле ввода внутри SearchView
-            onView(withId(androidx.appcompat.R.id.search_src_text))
-                .perform(typeText("sample"))
-            Thread.sleep(1500) // Ждём debounce поиска
+            MainScreen.searchField {
+                isDisplayed()
+                typeText("sample")
+                hasText("sample")
+            }
             device.screenshots.take("search_step3_query_typed")
         }
 
         step("ШАГ 4: Нажать Back для закрытия поиска") {
-            androidx.test.espresso.Espresso.pressBack()
-            Thread.sleep(1000)
+            MainScreen.pressBack()
             device.screenshots.take("search_step4_search_closed")
         }
 

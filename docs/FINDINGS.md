@@ -20,6 +20,14 @@ pitfalls I hit. Each item was confirmed from a UI dump, a stack trace or logcat,
   auto-hides after `videoHudDelay` seconds; the video test sets it to `-1` (never hide) to avoid races.
 - **Several `audio_list` RecyclerViews at once.** The Artists/Albums/Songs/Genres pages of the audio tab
   are kept alive by the ViewPager, so `R.id.audio_list` is ambiguous unless narrowed with `isDisplayed()`.
+- **The first video after an install can start 20 s late: libvlc builds its font cache first.** In run 51561618718
+  `rewindSeeksBackByJumpDelay`, the first video test of the run, failed after 20 s with `playing=false, timeMs=0`,
+  before any seek. The libvlc thread that opens the video logged `Building font databases.` and stayed silent for
+  20.05 s; Fontconfig cache files appeared at the end of that gap, and the codec opened within 0.3 s after it. In the
+  next video tests of the same run the same step took under 0.03 s. In eight other saved runs the first video waited
+  9-16 s for the same step, so the old 20 s limit was close to the edge every time. Why it takes that long on this
+  emulator is not established, and I have not measured it on a phone. `PlayVideo` now waits up to 60 s for the start;
+  the limits of the other checks are unchanged.
 - **Streams entry.** In the More tab the click listener is attached to the `TitleListView`'s inner
   `action_button`, not to the view itself; clicking the view is a silent no-op.
 - **The Directories tab root is `MainBrowserFragment`** (Favorites / Local / Network rows), not
@@ -49,15 +57,49 @@ pitfalls I hit. Each item was confirmed from a UI dump, a stack trace or logcat,
      isolated, and I did not spend CI runs on it.
   4. **Not explained.** `FileBrowserTest` (124-132 s) and `NavigationTest` (88-100 s) were 3-4x slower than
      usual when they ran after TC-004, even with the service stopped; without TC-004 (run 50647298558) they
-     took 28 s and 25 s. A TC-004 session leaves something behind that slows the next tests.
+     took 28 s and 25 s. Not seen since the move to Kaspresso waits: in runs 51561618718 and 51561618835 both ran after
+     nine audio tests and took 24-31 s. Which change removed the slowdown was not isolated.
   I would not file this upstream: nothing shows an app defect, only a slow software renderer.
   Once playback worked, TC-004 itself had wrong assumptions (never reached before, the click hung): a row tap
   only starts playback and shows the mini player (the test now taps the header to expand it); the fixtures
   have no tags, so the app hides the artist view; a tap queues one track and the app hides the shuffle button
-  for a one-track queue (`canShuffle`), which is refreshed only on a playback-state update, not on append.
-  The test now enqueues the second track through `PlaybackService.append` and waits for the button in the
-  Shuffle step. That still failed in run 50621093093 (button still hidden), so TC-004 is opt-in again (manual
-  `audio` input); the next step is to assert on `PlaybackService` state instead of the view.
+  for a short queue.
+  **Hidden Shuffle: cause found.** `PlaylistManager.canShuffle()` is `size > 2`. With one or two queued tracks
+  the app offers no shuffle at all, which is why the button was missing in the first versions of TC-004 (the
+  earlier suspicion about a refresh on playback-state updates was not the cause). Confirmed by the
+  test `shuffleIsNotOfferedForTwoTracks` (service `canShuffle == false` and the button hidden for two tracks);
+  `shuffleTogglesOnAndOff` queues three tracks. TC-004 is back in the regular run (26/26 in run 50759733226).
+- **Observation: about 60 s of waiting for an idle main thread in audio tests after the first.** From the
+  second audio test on, each test lost about 100 s before its first step: about 13 s in `ensureAppIsOpen`
+  and about 60 s while Espresso waited for the main thread to become idle. The Espresso idle message names the
+  queue: it always holds `android.widget.ViewFlipper$2` (`EmptyLoadingStateView`). The cause is not proven.
+  What the runs show:
+  1. Run 50688121654: after a player session every UiAutomator find and click ran into its 10 s idle
+     timeout (`Could not detect idle state`), five times, about 50 s in `ensureAppIsOpen` per test. The
+     UiAutomator idle wait is now 1 s; `ensureAppIsOpen` took about 13 s afterwards (run 50754492557) and
+     logs its duration.
+  2. The remaining ~60 s of Espresso idle waiting did not go away with that change.
+  3. Hypothesis: the app (or the service that outlives the activity) keeps the main thread busy or keeps
+     sending accessibility events after a player session. A hidden activity does not draw, so `baseTearDown`
+     calls `pressHome()` before `ActivityScenarioRule` closes the activity: a watchdog dump of run 50681716548
+     showed the instrumentation thread in `Instrumentation.waitForIdleSync()` for 29 minutes. That the
+     activity keeps redrawing there is also a hypothesis.
+  4. Checked and ruled out: the library indexing the suite's own recordings. With `.nomedia` in `Documents/` (run
+     51545716300) the audio tests took as long as without it (run 51545716351): 111-139 s and 106-134 s.
+  Next step (T3): run with Android Test Orchestrator and `clearPackageData`, so every test starts a fresh
+  process, and compare the per-test time.
+- **After `next()` the previous track plays on for a moment.** `PlaylistManager.next()` changes the current index at
+  once, but the new file is opened by a coroutine (`playIndex` -> `PlayerController.startPlayback`). Until then the old
+  track keeps playing and the service reports its time. My test took "index 1, time over 1 s" for "the second track
+  plays" and sent `pause()` in that gap; the pause went to the old track and was lost. The test then failed 10 s later
+  with the time at about 9110 ms, simply how far the second track had played (runs 50812116248, 50828875638). I first
+  read that as a position stuck after a seek; it was a race in the test. `awaitTrackPlaying` now asks libvlc which file
+  is loaded and how far it is.
+- **A slow tap on Next or Previous winds the track instead of changing it.** `AudioPlayer.LongSeekListener` treats a
+  touch of one second or longer as a seek. An Espresso click waits for an idle main thread between touch down and touch
+  up; in run 51545716351 that took 7 s (`Overslept and turned a tap into a long press`), and the test found the first
+  track at 337 s instead of the second track. A longer `long_press_timeout` does not help, the second is VLC's own
+  limit. The tests tap these two buttons through Kautomator (UiAutomator), which does not wait for idle in between.
 - **Espresso turns a tap into a long press on a loaded emulator.** logcat: `MotionEvents: Overslept and turned
   a tap into a long press`; a card tap in `FileBrowserTest` entered selection mode and the test failed once
   (run 50549012654). Default mode sets `long_press_timeout` to 2000 ms and restores the original value after each test.
@@ -76,9 +118,12 @@ pitfalls I hit. Each item was confirmed from a UI dump, a stack trace or logcat,
   not exist on the running API level (`READ_MEDIA_*` and `POST_NOTIFICATIONS` appear in API 33), so the
   permission list is built from `Build.VERSION.SDK_INT`.
 - Kaspresso's screen recordings land in `/storage/emulated/0/Documents/`, and the VLC media library
-  indexes them as videos. Tests must look for their own fixture by name instead of "any video".
-- A long-lived emulator accumulates those artifacts and makes `Medialibrary.forceRescan()` very slow;
-  `TestMediaProvider.rescanAndAwait()` bounds the wait at 30 s.
+  indexes them as videos. Tests must look for their own fixture by name instead of "any video". `NavigationTest`
+  silently relied on this: it expects the video grid, which VLC hides when the library is empty, and it failed as soon
+  as the recordings were kept out of the library with a `.nomedia` file (run 51545716300). It now brings its own video,
+  and `scripts/ci_emulator_tests.sh` puts `.nomedia` there.
+- A long-lived emulator accumulates those artifacts and makes a library rescan very slow; `TestMediaProvider` waits
+  up to 60 s for the fixtures and then fails the test.
 - `getExternalFilesDir(null)` of the androidTest context returns `null`; staging files must use the
   target app's context.
 - Kaspresso's `withAllureSupport()` is deprecated upstream; no verified replacement yet.

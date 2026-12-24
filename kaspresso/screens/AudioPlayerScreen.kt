@@ -1,15 +1,11 @@
 package org.videolan.vlc.kaspresso.screens
 
+import com.kaspersky.components.kautomator.component.text.UiButton
 import com.kaspersky.kaspresso.screens.KScreen
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
-import androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA
-import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
-import androidx.test.espresso.matcher.ViewMatchers.withId
 import io.github.kakaocup.kakao.common.views.KView
 import io.github.kakaocup.kakao.image.KImageView
+import io.github.kakaocup.kakao.progress.KSeekBar
 import io.github.kakaocup.kakao.text.KTextView
-import org.hamcrest.Matchers.allOf
 import org.videolan.vlc.R
 
 /**
@@ -26,8 +22,15 @@ object AudioPlayerScreen : KScreen<AudioPlayerScreen>() {
 
     // ======== Expanded Player Controls ========
     val playPauseButton = KImageView { withId(R.id.play_pause) }
-    val nextButton = KImageView { withId(R.id.next) }
-    val previousButton = KImageView { withId(R.id.previous) }
+
+    /**
+     * Held for a second, Next and Previous wind the track instead of changing it (LongSeekListener in AudioPlayer).
+     * An Espresso click waits for an idle main thread between touch down and touch up; on the CI emulator that once
+     * took 7 s and Next became a fast-forward (run 51545716351). Kautomator taps through UiAutomator, which does not.
+     */
+    val nextButton = UiButton { withId(R.id.next) }
+    val previousButton = UiButton { withId(R.id.previous) }
+
     val shuffleButton = KImageView { withId(R.id.shuffle) }
     val repeatButton = KImageView { withId(R.id.repeat) }
 
@@ -48,7 +51,7 @@ object AudioPlayerScreen : KScreen<AudioPlayerScreen>() {
     val coverArt = KImageView { withId(R.id.cover) }
 
     // ======== Progress ========
-    val progressBar = KView { withId(R.id.timeline) }
+    val timeline = KSeekBar { withId(R.id.timeline) }
     val currentTime = KTextView { withId(R.id.time) }
     val totalTime = KTextView { withId(R.id.length) }
 
@@ -61,11 +64,12 @@ object AudioPlayerScreen : KScreen<AudioPlayerScreen>() {
 
     /**
      * A tap on a track row only starts playback and shows the collapsed mini player (title, time,
-     * play/pause); artist and the full controls exist only in the expanded player. Tapping the mini
-     * player header (as a user does) slides it up.
+     * play/pause); the full controls exist only in the expanded player. Tapping this header (as a user
+     * does) slides it up.
      */
-    fun expandPlayer() {
-        onView(allOf(withId(R.id.header), isDescendantOfA(withId(R.id.content_layout)), isDisplayed()))
-            .perform(click())
+    val miniPlayerHeader = KView {
+        withId(R.id.header)
+        isDescendantOfA { withId(R.id.content_layout) }
+        isDisplayed()
     }
 }

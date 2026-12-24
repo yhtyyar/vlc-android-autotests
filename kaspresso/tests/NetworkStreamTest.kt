@@ -11,6 +11,7 @@ import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.MainScreen
 import org.videolan.vlc.kaspresso.screens.MoreScreen
 import org.videolan.vlc.kaspresso.screens.NetworkStreamScreen
+import org.videolan.vlc.kaspresso.utils.ensureAppIsOpen
 
 /**
  * Тест-кейс: Сетевые потоки (Network Stream)
@@ -50,7 +51,6 @@ class NetworkStreamTest : KaspressoUITest() {
         step("ШАГ 1: Перейти на вкладку More") {
             MainScreen {
                 moreTab.click()
-                Thread.sleep(1000)
             }
             device.screenshots.take("stream_step1_more_tab")
         }
@@ -58,15 +58,16 @@ class NetworkStreamTest : KaspressoUITest() {
         step("ШАГ 2: Открыть Streams") {
             MoreScreen {
                 streamsActionButton.click()
-                Thread.sleep(2000)
             }
             device.screenshots.take("stream_step2_streams_opened")
         }
 
         step("ШАГ 3: Проверить элементы экрана сетевого потока") {
             NetworkStreamScreen {
-                urlInputLayout.isVisible()
-                playButton.isVisible()
+                flakySafely {
+                    urlInputLayout.isVisible()
+                    playButton.isVisible()
+                }
             }
             device.screenshots.take("stream_step3_elements_visible")
         }
@@ -78,8 +79,7 @@ class NetworkStreamTest : KaspressoUITest() {
                 // typeText() дописывает к уже введённому тексту, а не заменяет его.
                 urlInputLayout.edit.clearText()
                 urlInputLayout.edit.typeText("rtsp://test.example/stream")
-                Thread.sleep(500)
-                urlInputLayout.edit.hasText("rtsp://test.example/stream")
+                flakySafely { urlInputLayout.edit.hasText("rtsp://test.example/stream") }
             }
             device.screenshots.take("stream_step4_url_typed")
         }
@@ -87,7 +87,7 @@ class NetworkStreamTest : KaspressoUITest() {
         step("ШАГ 5: Очистить поле URL") {
             NetworkStreamScreen {
                 urlInputLayout.edit.clearText()
-                Thread.sleep(500)
+                flakySafely { urlInputLayout.edit.hasEmptyText() }
             }
             device.screenshots.take("stream_step5_url_cleared")
         }
@@ -96,11 +96,10 @@ class NetworkStreamTest : KaspressoUITest() {
             // The url field still holds IME focus after ШАГ 4/5 — the first Back only
             // dismisses the keyboard on a real device/emulator, it doesn't yet close the
             // Streams screen. Close the IME explicitly so this Back is the one that does.
-            androidx.test.espresso.Espresso.closeSoftKeyboard()
-            androidx.test.espresso.Espresso.pressBack()
-            Thread.sleep(1500)
+            MainScreen.closeSoftKeyboard()
+            MainScreen.pressBack()
             MoreScreen {
-                settingsButton.isVisible()
+                flakySafely { settingsButton.isVisible() }
             }
             device.screenshots.take("stream_step6_back_to_more")
         }
@@ -108,7 +107,6 @@ class NetworkStreamTest : KaspressoUITest() {
         step("ШАГ 7: Вернуться на вкладку Video") {
             MainScreen {
                 videoTab.click()
-                Thread.sleep(1000)
             }
             device.screenshots.take("stream_step7_back_to_video")
         }

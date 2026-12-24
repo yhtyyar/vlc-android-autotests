@@ -18,9 +18,14 @@ FF=(ffmpeg -hide_banner -loglevel error -y)
            -c:v libx264 -preset veryfast -crf 28 -pix_fmt yuv420p \
            -c:a aac -b:a 64k -shortest "$OUT/sample_video.mp4"
 
-# Two distinct audio tracks, so "next track" has somewhere to go.
+# Three distinct audio tracks: "next track" needs somewhere to go, and VLC offers shuffle only for a queue
+# of more than two tracks.
 # Names matter: the tests look the files up by name in the library.
-"${FF[@]}" -f lavfi -i "sine=frequency=440:duration=60" -c:a libmp3lame -b:a 64k "$OUT/sample_audio.mp3"
-"${FF[@]}" -f lavfi -i "sine=frequency=660:duration=60" -c:a libmp3lame -b:a 64k "$OUT/sample_audio_2.mp3"
+# 600 s each: a test must never see the natural end of a track. With 60 s tracks and audio tests that take about
+# 130 s on the CI emulator, VLC moved to the next track on its own and a broken Next button passed
+# (mutation run 50779118646 caught this false pass).
+"${FF[@]}" -f lavfi -i "sine=frequency=440:duration=600" -c:a libmp3lame -b:a 64k "$OUT/sample_audio.mp3"
+"${FF[@]}" -f lavfi -i "sine=frequency=660:duration=600" -c:a libmp3lame -b:a 64k "$OUT/sample_audio_2.mp3"
+"${FF[@]}" -f lavfi -i "sine=frequency=880:duration=600" -c:a libmp3lame -b:a 64k "$OUT/sample_audio_3.mp3"
 
 ls -l "$OUT"

@@ -1,5 +1,7 @@
 package org.videolan.vlc.kaspresso.tests
 
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
 import io.qameta.allure.kotlin.Description
 import io.qameta.allure.kotlin.Epic
 import io.qameta.allure.kotlin.Feature
@@ -7,9 +9,11 @@ import io.qameta.allure.kotlin.Severity
 import io.qameta.allure.kotlin.SeverityLevel
 import io.qameta.allure.kotlin.Step
 import io.qameta.allure.kotlin.Story
+import java.util.regex.Pattern
 import org.junit.Test
 import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.MainScreen
+import org.videolan.vlc.kaspresso.utils.dismissTransientDialogsIfPresent
 
 /**
  * Тест-кейс: Запуск приложения VLC Android
@@ -82,8 +86,13 @@ class AppLaunchTest : KaspressoUITest() {
         }
 
         step("ШАГ 4: Ожидание загрузки главного экрана") {
-            // Даём время на анимацию запуска — мы не торопимся
-            Thread.sleep(3000)
+            // Wait for the main screen (the Video tab label), not for a fixed time.
+            device.uiDevice.wait(
+                Until.hasObject(
+                    By.res(Pattern.compile(".*navigation_bar_item_large_label_view")).text("Video")
+                ),
+                15_000
+            )
             // Этот запуск идёт через реальную иконку в лаунчере (StartActivity), а не через
             // ActivityScenarioRule (который запускает MainActivity напрямую и никогда не
             // показывает эти экраны) — поэтому именно здесь может появиться Welcome-визард

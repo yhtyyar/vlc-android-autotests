@@ -5,12 +5,12 @@ import android.os.PowerManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.IdlingPolicies
 import androidx.test.ext.junit.rules.ActivityScenarioRule
-import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import androidx.test.runner.AndroidJUnit4
-import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiSelector
 import com.kaspersky.kaspresso.testcases.api.testcase.TestCase
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -24,7 +24,6 @@ import org.videolan.tools.putSingle
 import org.videolan.vlc.gui.MainActivity
 import org.videolan.vlc.kaspresso.utils.MainLooperWatchdog
 import org.videolan.vlc.util.TestCoroutineContextProvider
-import java.util.concurrent.TimeUnit
 
 /**
  * Базовый класс для всех Kaspresso UI-тестов VLC Android.
@@ -49,6 +48,9 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
         /** Имя приложения в лаунчере */
         const val VLC_APP_NAME = "VLC"
 
+        /** See [baseSetUp]: long enough for a click to settle, short enough not to stall on a busy screen. */
+        private const val UI_AUTOMATOR_IDLE_TIMEOUT_MS = 1_000L
+
         private fun buildPermissionList(): Array<String> {
             val permissions = mutableListOf("android.permission.READ_EXTERNAL_STORAGE")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -61,6 +63,21 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
     }
 
     /** ======== JUnit Rules ======== */
+
+    /**
+     * Outermost rule: the watchdog covers the whole test, including @After and the activity rule's teardown,
+     * where a run once stood still for 29 minutes with nothing in the logs.
+     */
+    @get:Rule(order = -1)
+    val hangWatchdog = object : ExternalResource() {
+        override fun before() {
+            watchdog = MainLooperWatchdog(this@KaspressoUITest.javaClass.simpleName).also { it.start() }
+        }
+
+        override fun after() {
+            watchdog?.stop()
+        }
+    }
 
     /** Разрешения — внешний rule */
     @get:Rule(order = 0)
@@ -83,8 +100,7 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
             Settings.getInstance(context).putSingle(KEY_SHOW_UPDATE, false)
             Settings.getInstance(context).putSingle(KEY_SHOW_WHATS_NEW, false)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-                    .executeShellCommand("appops set --uid $VLC_PACKAGE MANAGE_EXTERNAL_STORAGE allow")
+                device.uiDevice.executeShellCommand("appops set --uid $VLC_PACKAGE MANAGE_EXTERNAL_STORAGE allow")
             }
         }
     }
@@ -111,10 +127,13 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
 
     @Before
     fun baseSetUp() {
-        watchdog = MainLooperWatchdog(javaClass.simpleName).also { it.start() }
         // Таймауты для ожидания — щедрые, т.к. мы не гонимся за скоростью
         IdlingPolicies.setMasterPolicyTimeout(3, TimeUnit.MINUTES)
         IdlingPolicies.setIdlingResourceTimeout(3, TimeUnit.MINUTES)
+        // UiAutomator waits up to 10 s for an idle accessibility stream before every find and click. After a
+        // player session VLC keeps sending events, so each call ran into the full 10 s (run 50688121654: ~99 s
+        // inside ensureAppIsOpen of every audio test after the first). Espresso does the real synchronisation.
+        Configurator.getInstance().waitForIdleTimeout = UI_AUTOMATOR_IDLE_TIMEOUT_MS
 
         // WakeLock чтобы экран не гас
         @Suppress("DEPRECATION")
@@ -137,7 +156,12 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
 
     @After
     fun baseTearDown() {
-        watchdog?.stop()
+        // Hypothesis (docs/FINDINGS.md): ActivityScenarioRule.after() starts with Instrumentation.waitForIdleSync(),
+        // and the watchdog dump of run 50681716548 shows the instrumentation thread standing in it for 29 minutes.
+        // After a player session the visible activity may keep redrawing on the software-rendered emulator, so the
+        // main looper never goes idle; a hidden activity does not draw, so the app is left before the rule closes it.
+        // The redraw itself was not isolated.
+        device.uiDevice.pressHome()
         @Suppress("DEPRECATION")
         if (wakeLock.isHeld) {
             wakeLock.release()
@@ -151,93 +175,7 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
      * (and restored) by [org.videolan.vlc.kaspresso.utils.DemoMode] from [KaspressoConfig] around each test.
      */
     private fun keepScreenOn() {
-        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-            .executeShellCommand("settings put system screen_off_timeout 1800000")
-    }
-
-    /** ======== App Launch Methods ======== */
-
-    /**
-     * Запускает приложение VLC через UI Automator — как это делает обычный пользователь:
-     *  1. Свайп вверх (доступ к приложениям)
-     *  2. Поиск иконки VLC
-     *  3. Клик по иконке
-     *  4. Ожидание загрузки главного экрана
-     *
-     * Этот метод НЕ использует step()/flakySafely() — он предназначен для вызова
-     * внутри блока run { step(...) { launchAppFromHomeScreen() } }
-     */
-    protected fun launchAppFromHomeScreen() {
-        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-
-        // ШАГ 1: Вернуться на домашний экран
-        device.pressHome()
-        device.waitForIdle(3000)
-        // Скриншот делается в вызывающем step() через device.screenshots.take()
-
-        // ШАГ 2: Открыть список приложений (свайп вверх)
-        val screenHeight = device.displayHeight
-        val screenWidth = device.displayWidth
-        device.swipe(screenWidth / 2, screenHeight - 100, screenWidth / 2, screenHeight / 3, 20)
-        device.waitForIdle(3000)
-
-        // ШАГ 3: Найти и кликнуть по иконке VLC
-        val vlcIcon = device.findObject(UiSelector().text(VLC_APP_NAME))
-        if (vlcIcon != null && vlcIcon.exists()) {
-            vlcIcon.click()
-        } else {
-            val appIcon = device.findObject(
-                UiSelector().descriptionContains("VLC")
-                    .className("android.widget.TextView")
-            )
-            if (appIcon != null && appIcon.exists()) {
-                appIcon.click()
-            } else {
-                device.executeShellCommand(
-                    "am start -n $VLC_PACKAGE/org.videolan.vlc.gui.MainActivity"
-                )
-            }
-        }
-        device.waitForIdle(3000)
-
-        // ШАГ 4: Ожидание загрузки главного экрана VLC
-        Thread.sleep(3000)
-
-        // ШАГ 5: Проверка что табы навигации видны
-        val videoTab = device.findObject(
-            UiSelector()
-                .text("Video")
-                .className("android.widget.TextView")
-                .resourceIdMatches(".*navigation_bar_item_large_label_view")
-        )
-        if (videoTab == null || !videoTab.exists()) {
-            throw AssertionError("Главный экран VLC не загрузился вовремя")
-        }
-        device.waitForIdle(2000)
-    }
-
-    /**
-     * Альтернативный запуск: если приложение уже открыто, просто проверяем
-     * что мы на главном экране. Если нет — запускаем через launchAppFromHomeScreen().
-     */
-    protected fun ensureAppIsOpen() {
-        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        val videoTab = device.findObject(
-            UiSelector().text("Video").className("android.widget.TextView")
-        )
-        if (videoTab == null || !videoTab.exists()) {
-            launchAppFromHomeScreen()
-        } else {
-            videoTab.click()
-            device.waitForIdle(2000)
-        }
-        // Every test starts with this call, and on some runs VLC's own storage-detection
-        // shows a modal "New external storage detected" dialog right as the grid becomes
-        // interactive. Espresso doesn't know about that separate dialog window, so a click
-        // aimed at a grid item underneath silently lands on/is absorbed by the dialog
-        // instead — reproduced for real: the grid stayed untouched and no player ever
-        // opened. Dismiss it here so every test starts from a clean, dialog-free screen.
-        dismissTransientDialogsIfPresent()
+        device.uiDevice.executeShellCommand("settings put system screen_off_timeout 1800000")
     }
 
     /** ======== Helper Methods ======== */
@@ -246,40 +184,10 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
      * Пропускает onboarding wizard если он появился.
      */
     private fun skipOnboardingIfPresent() {
-        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        val skip = device.findObject(UiSelector().text("SKIP").className("android.widget.Button"))
+        val skip = device.uiDevice.findObject(UiSelector().text("SKIP").className("android.widget.Button"))
         if (skip != null && skip.exists() && skip.isEnabled) {
             skip.click()
-            device.waitForIdle(3000)
-        }
-    }
-
-    /**
-     * Закрывает переходные диалоги, которые могут появиться ПОСЛЕ настоящего запуска через
-     * иконку лаунчера — Welcome-визард onboarding'а и debug-диалог "Auto update" (nightly).
-     * Нужен отдельно от [skipOnboardingIfPresent]/baseSetUp: тот вызывается один раз в
-     * @Before, сразу после запуска MainActivity через ActivityScenarioRule, который запускает
-     * Activity напрямую через Instrumentation и никогда не показывает ни один из этих
-     * диалогов. Если тест сам эмулирует "человеческий" запуск через иконку в лаунчере
-     * (см. [launchAppFromHomeScreen]), эти диалоги встречаются именно на ЭТОМ запуске — уже
-     * после того как @Before отработал, поэтому их нужно проверять повторно.
-     */
-    protected fun dismissTransientDialogsIfPresent(maxAttempts: Int = 5) {
-        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        repeat(maxAttempts) {
-            val skip = device.findObject(UiSelector().text("SKIP").className("android.widget.Button"))
-            if (skip != null && skip.exists() && skip.isEnabled) {
-                skip.click()
-                device.waitForIdle(1500)
-                return@repeat
-            }
-            val no = device.findObject(UiSelector().text("NO").className("android.widget.Button"))
-            if (no != null && no.exists() && no.isEnabled) {
-                no.click()
-                device.waitForIdle(1500)
-                return@repeat
-            }
-            Thread.sleep(400)
+            device.uiDevice.waitForIdle(3000)
         }
     }
 
