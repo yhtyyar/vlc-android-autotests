@@ -110,17 +110,19 @@ Two GitHub Actions workflows, both on the pinned upstream with the tests applied
 - **Emulator** (`emulator.yml`), on push to `main` when tests, scripts, the patch or the workflow change, and
   manually: builds the `debug` APK and the androidTest APK, boots an API 30 x86_64 emulator (Google APIs image,
   Pixel 5 profile, KVM, cached AVD snapshot) on `ubuntu-24.04` and runs `org.videolan.vlc.kaspresso` with
-  `connectedDebugAndroidTest` (`scripts/ci_emulator_tests.sh`). About 24 minutes on the
+  `connectedDebugAndroidTest` (`scripts/ci_emulator_tests.sh`). About 20-24 minutes on the
   emulator, more with build and emulator start. A manual `mutant` input runs the suite against a deliberately broken
   app (`docs/MUTATION.md`).
 
 No native build is needed: upstream's `debug` build type takes prebuilt `org.videolan.android:libvlc-all` and
 `medialibrary-all` from Maven (`dev` is the one that uses a local libvlcjni build).
 
-Result of the last full emulator run
-([run 50759733226](https://github.com/yhtyyar/vlc-android-autotests/actions/runs/50759733226)): **26 of 26 tests
-passed**, the suite takes about 24 minutes on the emulator. That is one green run after a series of red ones, not a
-flakiness statistic. The main suite has a 45 minute limit in `scripts/ci_emulator_tests.sh`.
+Result of the last full emulator runs, two parallel runs of the same commit `c9bb3f7`
+([51568048081](https://github.com/yhtyyar/vlc-android-autotests/actions/runs/51568048081),
+[51568053473](https://github.com/yhtyyar/vlc-android-autotests/actions/runs/51568053473)): **21 of 21 tests passed in
+both**, in 22 and 20 minutes. On the commit before it one of two runs was red (20 of 21): the first video started too
+late for a 20 s wait, see the font cache entry in `docs/FINDINGS.md`. Two green runs are not a flakiness statistic. The
+main suite has a 45 minute limit in `scripts/ci_emulator_tests.sh`.
 
 Artifacts of every run (`emulator-test-results`, 14 days): JUnit XML, the Gradle HTML report, full logcat, and
 Kaspresso's per-test screenshots (each step and the failure point), video and view-hierarchy dumps. The job
@@ -141,10 +143,6 @@ summary has a pass/fail/skip table.
   become idle; the message names the queue, which always holds `android.widget.ViewFlipper$2`
   (`EmptyLoadingStateView`). The cause is not proven. The analysis is planned in T3 (Android Test Orchestrator with
   `clearPackageData`, so each test starts in a fresh process).
-- A TC-004 session leaves something behind that slows the next tests: when TC-004 ran before them (runs
-  50606925668, 50612936377, 50621093093), `FileBrowserTest` (124-132 s) and `NavigationTest` (88-100 s) were 3-4x
-  slower than usual; without TC-004 (run 50647298558) they took 28 s and 25 s. The service is stopped after every test
-  and the cause is not established.
 - Visual demo mode (touches, pointer trail, animations) is off by default; enable it with
   `-Pandroid.testInstrumentationRunnerArguments.demoMode=true`. Animations in CI must stay off.
 - Playback tests depend on timing (HUD auto-hide, rescan after pushing media). They wait for conditions,

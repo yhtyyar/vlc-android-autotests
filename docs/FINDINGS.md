@@ -23,10 +23,11 @@ pitfalls I hit. Each item was confirmed from a UI dump, a stack trace or logcat,
 - **The first video after an install can start 20 s late: libvlc builds its font cache first.** In run 51561618718
   `rewindSeeksBackByJumpDelay`, the first video test of the run, failed after 20 s with `playing=false, timeMs=0`,
   before any seek. The libvlc thread that opens the video logged `Building font databases.` and stayed silent for
-  20.05 s; Fontconfig cache files appeared at the end of that gap, and the codec opened within 0.2 s after it. In the
-  next video tests of the same run the same step took under 0.03 s. Why it took that long on this emulator is not
-  established, and I have not measured it on a phone. `PlayVideo` now waits up to 60 s for the start; the
-  limits of the other checks are unchanged.
+  20.05 s; Fontconfig cache files appeared at the end of that gap, and the codec opened within 0.3 s after it. In the
+  next video tests of the same run the same step took under 0.03 s. In five other saved runs the first video waited
+  9-16 s for the same step, so the old 20 s limit was close to the edge every time. Why it takes that long on this
+  emulator is not established, and I have not measured it on a phone. `PlayVideo` now waits up to 60 s for the start;
+  the limits of the other checks are unchanged.
 - **Streams entry.** In the More tab the click listener is attached to the `TitleListView`'s inner
   `action_button`, not to the view itself; clicking the view is a silent no-op.
 - **The Directories tab root is `MainBrowserFragment`** (Favorites / Local / Network rows), not
@@ -56,7 +57,8 @@ pitfalls I hit. Each item was confirmed from a UI dump, a stack trace or logcat,
      isolated, and I did not spend CI runs on it.
   4. **Not explained.** `FileBrowserTest` (124-132 s) and `NavigationTest` (88-100 s) were 3-4x slower than
      usual when they ran after TC-004, even with the service stopped; without TC-004 (run 50647298558) they
-     took 28 s and 25 s. A TC-004 session leaves something behind that slows the next tests.
+     took 28 s and 25 s. Not seen since the move to Kaspresso waits: in runs 51561618718 and 51561618835 both ran after
+     nine audio tests and took 24-31 s. Which change removed the slowdown was not isolated.
   I would not file this upstream: nothing shows an app defect, only a slow software renderer.
   Once playback worked, TC-004 itself had wrong assumptions (never reached before, the click hung): a row tap
   only starts playback and shows the mini player (the test now taps the header to expand it); the fixtures
