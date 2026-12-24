@@ -15,16 +15,9 @@ jobs:
       - uses: actions/checkout@v4
 
       # Tests wait for conditions with Kaspresso (flakySafely, continuously, self-retrying Kakao checks), not for time.
+      # The same script runs in .gitlab-ci.yml and in the Jenkinsfile, so the rule has one home (docs/CI.md).
       - name: No sleeps and no raw Espresso in the tests
-        run: |
-          if grep -rnE "(Thread|SystemClock)\.sleep|TimeUnit\.[A-Z]+\.sleep" kaspresso; then
-            echo "::error::sleep in tests: wait for a condition with flakySafely or continuously"
-            exit 1
-          fi
-          if grep -rnE "\bonView\(" kaspresso; then
-            echo "::error::raw onView: describe the view in kaspresso/screens and use it through Kakao"
-            exit 1
-          fi
+        run: scripts/lint_tests.sh
 
       - uses: actions/setup-java@v5
         with:

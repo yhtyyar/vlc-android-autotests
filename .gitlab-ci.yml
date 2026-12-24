@@ -1,0 +1,191 @@
+# GitLab CI for the Kaspresso suite: the same stages as the two GitHub Actions workflows
+# (.github/workflows/ci.yml and emulator.yml). Side-by-side comparison: docs/CI.md.
+#
+# The logic is not in this file. It is in scripts/lint_tests.sh, scripts/apply.sh,
+# scripts/boot_emulator.sh and scripts/ci_emulator_tests.sh, so a rule changed there changes every CI.
+#
+# What a runner needs:
+#   * docker executor, JDK 17 image, ~10 GB free disk (pinned upstream checkout, SDK, Gradle caches);
+#   * for the emulator job: a runner tagged "android-emulator" whose container can open /dev/kvm
+#     (privileged = true, or devices = ["/dev/kvm"] in config.toml) on a host with hardware
+#     virtualisation. There is no software fallback on purpose: without KVM the suite would not fail,
+#     it would crawl into its 45-minute limit, so scripts/boot_emulator.sh stops in the first seconds.
+
+stages:
+  - lint
+  - compile
+  - package
+  - emulator
+
+variables:
+  # Prefilled in the "Run pipeline" form, so a mutation run or another API level needs no edit here.
+  API_LEVEL:
+    value: "30"
+    description: "API level of the emulator image (google_apis, x86_64). The suite is verified on 30."
+  MUTANT:
+    value: ""
+    description: "Mutation run: a patch name from patches/mutants, e.g. noop-controls. The run is expected to be red (docs/MUTATION.md). Empty = normal run. Only the emulator stage honours it."
+  # Upstream VLC for Android commits no Gradle wrapper, so the version is pinned here.
+  GRADLE_VERSION: "9.3.1"
+  # GitLab can only cache paths inside the project directory, so the toolchain is installed into one.
+  ANDROID_SDK_ROOT: "$CI_PROJECT_DIR/.ci/android-sdk"
+  GRADLE_HOME: "$CI_PROJECT_DIR/.ci/gradle"
+  GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+  EMULATOR_OPTIONS: "-no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -camera-front none"
+  GIT_DEPTH: "20"
+
+workflow:
+  rules:
+    # One pipeline per change: a branch that already has a merge request gets the MR pipeline only.
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+.toolchain:
+  image: eclipse-temurin:17-jdk
+  before_script:
+    # GitHub Actions gets this from setup-java + setup-android + setup-gradle; here one script does it,
+    # and the cache below makes it a no-op on the second run.
+    - scripts/ci_setup_android.sh
+    - export ANDROID_HOME="$ANDROID_SDK_ROOT"
+    - export PATH="$GRADLE_HOME/bin:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools:$ANDROID_SDK_ROOT/emulator:$PATH"
+  cache:
+    - key: "toolchain-gradle-$GRADLE_VERSION"
+      paths:
+        - .ci/gradle/
+        - .ci/android-sdk/cmdline-tools/
+        - .ci/android-sdk/platform-tools/
+        - .ci/android-sdk/platforms/
+        - .ci/android-sdk/build-tools/
+        - .ci/android-sdk/licenses/
+      # The emulator binary and its system image (~1.5 GB) are left out on purpose: one job out of four
+      # needs them, and moving them through the cache of every job costs more than one download.
+    - key: "gradle-dependencies"
+      paths:
+        - .gradle/caches/
+        - .gradle/wrapper/
+  # The pinned upstream checkout is not cached either: with Gradle's build directory inside it the entry
+  # would be several GB per key. What actually costs time, the dependency downloads, is cached above.
+  # A runner that keeps its builds_dir and sets GIT_CLEAN_FLAGS to none holds on to ./upstream instead;
+  # scripts/apply.sh is written to re-run over an existing checkout.
+
+lint:tests:
+  stage: lint
+  # No SDK and no Gradle here: the check is grep over the test sources and has to answer in seconds.
+  image: debian:bookworm-slim
+  needs: []
+  cache: []
+  interruptible: true
+  timeout: 5 minutes
+  script:
+    - scripts/lint_tests.sh
+
+compile:android-test:
+  extends: .toolchain
+  stage: compile
+  needs: ["lint:tests"]
+  interruptible: true
+  timeout: 40 minutes
+  script:
+    # MUTANT is cleared for the gate jobs: a mutation pipeline must not compile a deliberately broken app
+    # here. Setting it on the command line beats the pipeline variable, which the "Run pipeline" form sets.
+    - MUTANT="" scripts/apply.sh
+    - echo "sdk.dir=$ANDROID_SDK_ROOT" > upstream/local.properties
+    - gradle -p upstream :application:app:compileDebugAndroidTestKotlin --console=plain
+
+package:apks:
+  extends: .toolchain
+  stage: package
+  needs: ["compile:android-test"]
+  interruptible: true
+  timeout: 40 minutes
+  script:
+    - MUTANT="" scripts/apply.sh
+    - echo "sdk.dir=$ANDROID_SDK_ROOT" > upstream/local.properties
+    # The debug build type takes prebuilt libvlc and medialibrary from Maven (org.videolan.android:*-all),
+    # so there is no native build here.
+    - gradle -p upstream :application:app:assembleDebug :application:app:assembleDebugAndroidTest --console=plain
+  artifacts:
+    name: "apk-$CI_COMMIT_SHORT_SHA"
+    expire_in: 3 days
+    paths:
+      - upstream/application/app/build/outputs/apk/**/*.apk
+
+.emulator:
+  extends: .toolchain
+  stage: emulator
+  tags:
+    - android-emulator
+  # It waits for the static check (seconds) but not for the gate builds: Gradle drives the instrumentation
+  # run from the build directory of its own checkout, so the APKs from package:apks would be rebuilt here.
+  needs: ["lint:tests"]
+  interruptible: false
+  timeout: 1h 30m
+  variables:
+    # scripts/ci_emulator_tests.sh appends its Markdown table to $GITHUB_STEP_SUMMARY, which is a job page
+    # on GitHub and nothing here. Pointing it at a file keeps the table in the artifacts.
+    GITHUB_STEP_SUMMARY: "$CI_PROJECT_DIR/ci-artifacts/summary.md"
+  before_script:
+    - !reference [.toolchain, before_script]
+    # Called a second time, this time with the X, GL and audio libraries the emulator binary links
+    # against; the gate jobs do not need them. Everything already installed is skipped.
+    - scripts/ci_setup_android.sh --with-emulator
+    # Fail in the first seconds rather than after a 15-minute build.
+    - test -w /dev/kvm || { echo "this runner has no writable /dev/kvm, see the header of this file"; exit 1; }
+  script:
+    - scripts/apply.sh
+    - echo "sdk.dir=$ANDROID_SDK_ROOT" > upstream/local.properties
+    # Build first: everything built while the emulator is up is emulator time paid for nothing.
+    - gradle -p upstream :application:app:assembleDebug :application:app:assembleDebugAndroidTest --console=plain
+    - scripts/boot_emulator.sh
+    - scripts/ci_emulator_tests.sh
+  after_script:
+    - scripts/boot_emulator.sh --stop || true
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - ci-artifacts/
+      - emulator.log
+    reports:
+      # JUnit XML from scripts/ci_emulator_tests.sh: GitLab shows it on the pipeline's Tests tab and in the
+      # merge request widget.
+      junit:
+        - ci-artifacts/*/junit/*.xml
+        - ci-artifacts/*/junit/**/*.xml
+  retry:
+    max: 1
+    # Only when the runner itself died. A red suite and a job that hit its timeout are results, and
+    # retrying them would hide a flaky test instead of showing it.
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+
+emulator:suite:
+  extends: .emulator
+  rules:
+    # About 25 minutes of emulator per run, so not on every commit:
+    - if: $CI_PIPELINE_SOURCE == "schedule"            # nightly, configured in CI/CD > Schedules
+    - if: $CI_PIPELINE_SOURCE == "web"                 # "Run pipeline", API_LEVEL and MUTANT in the form
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH      # on the default branch: a button, and it blocks
+      when: manual
+      allow_failure: false
+    - when: manual                                     # on a branch or an MR: an optional button
+      allow_failure: true
+
+emulator:mutation:
+  extends: .emulator
+  variables:
+    # Checks the suite itself: the app is built with controls that do nothing, and every test that uses
+    # one has to fail (docs/MUTATION.md). A job-level value, so a normal run can never pick it up.
+    MUTANT: "noop-controls"
+  rules:
+    # Red is the expected outcome here, so the job must never block a pipeline.
+    - if: $CI_PIPELINE_SOURCE == "schedule" && $RUN_MUTATION == "true"
+      allow_failure: true
+    - when: manual
+      allow_failure: true

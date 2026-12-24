@@ -6,4 +6,5 @@ local.properties
 kaspresso_screenrecords/
 kaspresso_allure_results/
 ci-artifacts/
+.ci/
 __pycache__/

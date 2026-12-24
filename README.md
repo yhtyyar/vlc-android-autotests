@@ -71,11 +71,18 @@ patches/build.gradle.patch       adds Kaspresso / Allure dependencies to applica
 patches/mutants/                 deliberately broken app builds for mutation runs (noop-controls)
 scripts/apply.sh                 fetches pinned upstream, applies the patch, copies tests, generates media
 scripts/gen_media.sh             ffmpeg: 640x360 test-pattern video, three sine-tone mp3 files (no third-party media)
+scripts/lint_tests.sh            the static rules all three CIs check: no sleep, no raw onView
 scripts/run_with_recording.sh    runs tests on a connected device with screenrecord and Allure results pull
 scripts/ci_emulator_tests.sh     CI: runs the suite on the booted emulator, collects JUnit XML, logcat, screenshots
+scripts/ci_setup_android.sh      CI: commandline tools, Gradle and OS packages on a bare container
+scripts/boot_emulator.sh         CI: creates and boots the AVD and waits until it is usable (GitLab, Jenkins)
 scripts/junit_summary.py         CI: JUnit XML -> Markdown table for the job summary
 docs/FINDINGS.md                 what I found in VLC and in the test setup while writing the suite
 docs/MUTATION.md                 mutation run: does the suite fail when the player controls do nothing
+docs/CI.md                       the three pipelines side by side, and what is not verified by a run
+.github/workflows/               GitHub Actions: ci.yml (static check, compile), emulator.yml (suite)
+.gitlab-ci.yml                   GitLab CI: the same stages, the emulator run manual or scheduled
+Jenkinsfile                      Jenkins: the same stages, parameters API_LEVEL / MUTANT / RUN_EMULATOR
 ```
 
 Tests are split into layers: test classes only describe steps; scenarios hold the steps several tests share; Page
@@ -103,7 +110,12 @@ the package filter above runs only this suite.
 
 ## CI
 
-Two GitHub Actions workflows, both on the pinned upstream with the tests applied by `scripts/apply.sh`:
+Three pipelines over the same scripts: GitHub Actions, GitLab CI (`.gitlab-ci.yml`) and Jenkins
+(`Jenkinsfile`). The stages are the same; what each system has to supply itself (JDK, SDK, emulator) and
+what has never been run is in [`docs/CI.md`](docs/CI.md). Only the GitHub workflows have runs behind them
+(the badges above); the GitLab and Jenkins pipelines are written, reviewed and unexecuted.
+
+The two GitHub Actions workflows, both on the pinned upstream with the tests applied by `scripts/apply.sh`:
 
 - **CI** (`ci.yml`), every PR and push to `main`: no sleeps and no raw `onView` in the tests, then
   `:application:app:compileDebugAndroidTestKotlin`.
