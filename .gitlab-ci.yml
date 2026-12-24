@@ -22,6 +22,13 @@ variables:
   API_LEVEL:
     value: "30"
     description: "API level of the emulator image (google_apis, x86_64). The suite is verified on 30."
+  SUITE:
+    value: "regression"
+    options: ["regression", "smoke"]
+    description: "regression: every phone test. smoke: the tests annotated with @Smoke. Only the emulator stage honours it."
+  TEST_CLASS:
+    value: ""
+    description: "Debugging: run only these classes (fully qualified, comma separated). Overrides SUITE."
   MUTANT:
     value: ""
     description: "Mutation run: a patch name from patches/mutants, e.g. noop-controls. The run is expected to be red (docs/MUTATION.md). Empty = normal run. Only the emulator stage honours it."
@@ -75,14 +82,15 @@ workflow:
 
 lint:tests:
   stage: lint
-  # No SDK and no Gradle here: the check is grep over the test sources and has to answer in seconds.
-  image: debian:bookworm-slim
+  # No SDK and no Gradle here: grep over the test sources and the unit tests of the scripts, in seconds.
+  image: python:3.12-slim-bookworm
   needs: []
   cache: []
   interruptible: true
   timeout: 5 minutes
   script:
     - scripts/lint_tests.sh
+    - python3 -m unittest discover -s scripts/tests
 
 compile:android-test:
   extends: .toolchain

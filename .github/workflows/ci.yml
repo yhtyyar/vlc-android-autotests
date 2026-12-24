@@ -19,6 +19,9 @@ jobs:
       - name: No sleeps and no raw Espresso in the tests
         run: scripts/lint_tests.sh
 
+      - name: Unit tests of the CI scripts
+        run: python3 -m unittest discover -s scripts/tests
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

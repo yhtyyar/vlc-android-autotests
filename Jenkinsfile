@@ -25,6 +25,16 @@ pipeline {
             choices: ['30', '31', '33', '34'],
             description: 'API level of the emulator image (google_apis, x86_64). The suite is verified on 30; a higher level is an experiment, not a gate.'
         )
+        choice(
+            name: 'SUITE',
+            choices: ['regression', 'smoke'],
+            description: 'regression: every phone test (what the nightly build runs). smoke: the tests annotated with @Smoke.'
+        )
+        string(
+            name: 'TEST_CLASS',
+            defaultValue: '',
+            description: 'Debugging: run only these classes (fully qualified, comma separated). Overrides SUITE.'
+        )
         string(
             name: 'MUTANT',
             defaultValue: '',
@@ -60,6 +70,8 @@ pipeline {
         PATH = "${env.ANDROID_SDK_ROOT}/cmdline-tools/latest/bin:${env.ANDROID_SDK_ROOT}/platform-tools:${env.ANDROID_SDK_ROOT}/emulator:${env.PATH}"
         API_LEVEL = "${params.API_LEVEL}"
         MUTANT = "${params.MUTANT}"
+        SUITE = "${params.SUITE}"
+        TEST_CLASS = "${params.TEST_CLASS}"
         EMULATOR_OPTIONS = '-no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -camera-front none'
         // The Gradle cache is the node's ~/.gradle; disableConcurrentBuilds above keeps two builds out of it.
         GRADLE_OPTS = '-Dorg.gradle.daemon=false'
@@ -84,6 +96,7 @@ pipeline {
         stage('Static checks') {
             steps {
                 sh 'scripts/lint_tests.sh'
+                sh 'python3 -m unittest discover -s scripts/tests'
             }
         }
 
