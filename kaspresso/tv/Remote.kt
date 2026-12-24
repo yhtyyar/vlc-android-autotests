@@ -42,6 +42,15 @@ object Remote {
 
     /** Presses a key and waits for the window to settle; returns the label that has focus afterwards. */
     fun press(test: BaseTestContext, key: Key): String {
+        pressOnly(test, key)
+        return awaitFocusLabel(test)
+    }
+
+    /**
+     * Presses a key and asserts nothing. For the screens where focus is not the subject: the video player
+     * takes the key and shows its own overlay, and there may legitimately be no focused node at all.
+     */
+    fun pressOnly(test: BaseTestContext, key: Key) {
         when (key) {
             Key.UP -> test.device.uiDevice.pressDPadUp()
             Key.DOWN -> test.device.uiDevice.pressDPadDown()
@@ -51,7 +60,6 @@ object Remote {
             Key.BACK -> test.device.uiDevice.pressBack()
             Key.PLAY_PAUSE -> test.device.uiDevice.pressKeyCode(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
         }
-        return awaitFocusLabel(test)
     }
 
     /** Presses [key] [times] times and returns the label focused after each press, in order. */
