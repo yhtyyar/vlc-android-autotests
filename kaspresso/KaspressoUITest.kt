@@ -25,6 +25,7 @@ import org.videolan.tools.putSingle
 import org.videolan.vlc.gui.MainActivity
 import org.videolan.vlc.kaspresso.utils.AppSettingsSnapshot
 import org.videolan.vlc.kaspresso.utils.MainLooperWatchdog
+import org.videolan.vlc.kaspresso.utils.TestMetrics
 import org.videolan.vlc.util.TestCoroutineContextProvider
 
 /**
@@ -66,9 +67,13 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
 
     /** ======== JUnit Rules ======== */
 
+    /** Outermost rule: the cost of a test includes its preconditions and its teardown. */
+    @get:Rule(order = -2)
+    val metrics = TestMetrics()
+
     /**
-     * Outermost rule: the watchdog covers the whole test, including @After and the activity rule's teardown,
-     * where a run once stood still for 29 minutes with nothing in the logs.
+     * Outside everything but the metrics: the watchdog covers the whole test, including @After and the activity
+     * rule's teardown, where a run once stood still for 29 minutes with nothing in the logs.
      */
     @get:Rule(order = -1)
     val hangWatchdog = object : ExternalResource() {
@@ -160,6 +165,7 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
 
         // Хук для дочерних классов
         beforeTest()
+        metrics.testBodyStarts()
     }
 
     @After
