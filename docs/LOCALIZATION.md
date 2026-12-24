@@ -64,9 +64,9 @@ A finding is one string or one plural form in one language, so one mistake that 
 | af | 30 (2.3 %) |
 
 25 locales are at 99 % or more, 25 are below 50 %. A missing string is shown in English, so a language at 50 % is a
-screen where the two languages alternate. In Russian the remote access strings (`remote_access_*`, `ra_*`, 80 of them) are all English, and so are the three
-smallest subtitle sizes: one list of choices is in two languages. `values-zgh-rMA/strings.xml` exists
-and is empty.
+screen where the two languages alternate. In Russian the 80 remote access strings (`remote_access_*`, `ra_*`) are all
+English, and so are the three smallest subtitle sizes: one list of choices is in two languages.
+`values-zgh-rMA/strings.xml` exists and is empty.
 
 100 % does not mean correct: Korean and Czech are complete and are in the list below.
 
