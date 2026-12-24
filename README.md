@@ -123,6 +123,8 @@ patches/build.gradle.patch       adds Kaspresso / Allure dependencies to applica
 patches/mutants/                 deliberately broken app builds for mutation runs (noop-controls)
 scripts/apply.sh                 fetches pinned upstream, applies the patch, copies tests, generates media
 scripts/gen_media.sh             ffmpeg: 640x360 test-pattern video, three sine-tone mp3 files (no third-party media)
+scripts/l10n_check.py            compares the 74 translations of the app with English; tests in scripts/tests
+scripts/l10n_baseline.json       known localization findings, only new ones fail the check
 scripts/lint_tests.sh            the static rules all three CIs check: no sleep, no raw onView
 scripts/run_with_recording.sh    runs tests on a connected device with screenrecord and Allure results pull
 scripts/ci_emulator_tests.sh     CI: runs the suite on the booted emulator, collects JUnit XML, logcat, screenshots
@@ -132,6 +134,7 @@ scripts/boot_emulator.sh         CI: creates and boots the AVD and waits until i
 scripts/junit_summary.py         CI: JUnit XML -> Markdown table for the job summary
 docs/FINDINGS.md                 what I found in VLC and in the test setup while writing the suite
 docs/MUTATION.md                 mutation run: does the suite fail when the player controls do nothing
+docs/LOCALIZATION.md             localization check: crashes, wrong numbers and wrong meaning found in the translations
 docs/CI.md                       the three pipelines side by side, and what is not verified by a run
 docs/ANDROID_TV.md               what the TV suite covers, why focus is the subject, what is unverified
 .github/workflows/               GitHub Actions: ci.yml (static check, compile), emulator.yml (suite),
