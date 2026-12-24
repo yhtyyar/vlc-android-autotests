@@ -1,0 +1,91 @@
+name: Emulator (Android TV)
+
+# Runs the Android TV part of the suite (TC-101 ... TC-107) on a leanback emulator image.
+#
+# Manual only, on purpose: it is a second emulator run of the same length as the phone one, and the minutes
+# are not free. The phone workflow (.github/workflows/emulator.yml) stays the one that guards main.
+on:
+  workflow_dispatch:
+    inputs:
+      api-level:
+        description: "API level of the Android TV image. 30 is the one the workflow was written for."
+        type: choice
+        options: [ '30', '31' ]
+        default: '30'
+
+concurrency:
+  group: emulator-tv-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Android TV system images are published as x86 up to API 30; x86_64 is a phone-only arch there, and
+  # asking for it is how this workflow fails with "package not found" rather than with a red test.
+  ARCH: x86
+  EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -camera-front none
+
+jobs:
+  emulator-tv:
+    name: Android TV suite on a leanback emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v4
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+          cache-read-only: false
+
+      - name: No sleeps and no raw Espresso in the tests
+        run: scripts/lint_tests.sh
+
+      - name: Apply tests onto pinned upstream VLC for Android
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          scripts/apply.sh
+          echo "sdk.dir=$ANDROID_HOME" > upstream/local.properties
+
+      - name: Build debug APK and androidTest APK
+        working-directory: upstream
+        run: gradle :application:app:assembleDebug :application:app:assembleDebugAndroidTest --console=plain
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the Android TV suite
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api-level }}
+          target: android-tv
+          arch: ${{ env.ARCH }}
+          profile: tv_1080p
+          ram-size: 3072M
+          disk-size: 4096M
+          # No AVD cache here: this workflow runs by hand a few times a release, and a cached TV snapshot
+          # would be restored far less often than it would be written.
+          force-avd-creation: true
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          # Leanback animates every focus change. The tests assert where the focus ends up, never how it
+          # travels, so turning the animations off removes waiting, not coverage.
+          disable-animations: true
+          script: scripts/ci_emulator_tv_tests.sh
+
+      - name: Upload TV test results, logcat and device artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-tv-test-results
+          path: ci-artifacts-tv/
+          if-no-files-found: warn
+          retention-days: 14
