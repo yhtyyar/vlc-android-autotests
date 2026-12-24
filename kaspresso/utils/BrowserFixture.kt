@@ -1,0 +1,72 @@
+package org.videolan.vlc.kaspresso.utils
+
+import android.content.Context
+import android.os.Environment
+import androidx.core.content.edit
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import org.videolan.tools.Settings
+
+/**
+ * A folder of a known shape for the file browser tests. The Espresso tests of VLC look at whatever the storage of the
+ * device happens to hold ("at least one row", "the first folder"), so they can only assert that something is there;
+ * with a folder of its own a test can assert the exact list.
+ *
+ * `.nomedia` keeps the files out of the media library, where they would show up in the Video and Audio tests, and
+ * is itself the hidden file the "Show hidden files" switch is tested with.
+ *
+ * The files are written directly: the instrumentation runs in the process of VLC, which has access to all files.
+ */
+object BrowserFixture {
+
+    const val PARENT = "Download"
+    const val ROOT = "kaspresso_browser"
+
+    const val FOLDER = "concerts"
+    const val EMPTY_FOLDER = "empty folder"
+    const val HIDDEN_FILE = ".nomedia"
+    const val VIDEO = "clip.mp4"
+    const val UNKNOWN_FILE = "notes.txt"
+
+    /** In this order for a person; "track 10" comes first when the names are compared as plain text. */
+    const val TRACK_2 = "track 2.mp3"
+    const val TRACK_10 = "track 10.mp3"
+
+    /** Inside [FOLDER]. */
+    const val NESTED_TRACK = "live.mp3"
+
+    private val root get() = File(Environment.getExternalStorageDirectory(), "$PARENT/$ROOT")
+
+    fun file(name: String) = File(root, name)
+
+    fun create() {
+        delete()
+        check(file(FOLDER).mkdirs() && file(EMPTY_FOLDER).mkdir()) { "Cannot create the folders in $root" }
+        file(HIDDEN_FILE).createNewFile()
+        file(UNKNOWN_FILE).writeText("not a media file")
+        copyAsset("sample_video.mp4", file(VIDEO))
+        listOf(TRACK_2, TRACK_10, "$FOLDER/$NESTED_TRACK").forEach { copyAsset("sample_audio.mp3", file(it)) }
+    }
+
+    fun delete() {
+        root.deleteRecursively()
+        check(!root.exists()) { "Cannot delete $root" }
+    }
+
+    /** Which files the browser lists and in what order: the defaults of a fresh install, but for [showHidden]. */
+    fun resetDisplaySettings(context: Context, showHidden: Boolean) {
+        Settings.getInstance(context).edit(commit = true) {
+            remove("browser_show_only_multimedia")
+            putBoolean("browser_show_hidden_files", showHidden)
+            remove("BrowserModel")
+            remove("BrowserModel_desc")
+        }
+        Settings.init(context)
+    }
+
+    private fun copyAsset(name: String, target: File) {
+        InstrumentationRegistry.getInstrumentation().context.assets.open("media/$name").use { input ->
+            target.outputStream().use { input.copyTo(it) }
+        }
+    }
+}

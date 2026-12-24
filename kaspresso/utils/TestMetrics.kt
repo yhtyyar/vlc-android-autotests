@@ -51,7 +51,7 @@ class TestMetrics : TestWatcher() {
     override fun finished(description: Description) {
         val end = Sample.take()
         val json = JSONObject()
-            .put("test", "${description.testClass?.simpleName}#${description.methodName}")
+            .put("test", "${description.testClass?.simpleName}.${description.methodName}")
             .put("result", result)
             .put("wall_ms", end.atMs - start.atMs)
             .putOpt("setup_ms", setUpMs)
