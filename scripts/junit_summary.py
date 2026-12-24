@@ -12,7 +12,6 @@ TC = {
     "AppLaunchTest": "TC-001", "NavigationTest": "TC-002", "VideoPlaybackTest": "TC-003",
     "AudioPlaybackTest": "TC-004", "SearchTest": "TC-005", "MoreMenuTest": "TC-006",
     "SettingsTest": "TC-007", "FileBrowserTest": "TC-008", "NetworkStreamTest": "TC-009",
-    "AwaitSelfTest": "helper",
 }
 
 

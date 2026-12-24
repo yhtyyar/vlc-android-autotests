@@ -11,6 +11,7 @@ import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.MainScreen
 import org.videolan.vlc.kaspresso.screens.MoreScreen
 import org.videolan.vlc.kaspresso.screens.NetworkStreamScreen
+import org.videolan.vlc.kaspresso.utils.ensureAppIsOpen
 
 /**
  * Тест-кейс: Сетевые потоки (Network Stream)
@@ -95,8 +96,8 @@ class NetworkStreamTest : KaspressoUITest() {
             // The url field still holds IME focus after ШАГ 4/5 — the first Back only
             // dismisses the keyboard on a real device/emulator, it doesn't yet close the
             // Streams screen. Close the IME explicitly so this Back is the one that does.
-            androidx.test.espresso.Espresso.closeSoftKeyboard()
-            androidx.test.espresso.Espresso.pressBack()
+            MainScreen.closeSoftKeyboard()
+            MainScreen.pressBack()
             MoreScreen {
                 flakySafely { settingsButton.isVisible() }
             }

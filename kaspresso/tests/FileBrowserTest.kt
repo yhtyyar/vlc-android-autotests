@@ -11,6 +11,7 @@ import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.FileBrowserScreen
 import org.videolan.vlc.kaspresso.screens.MainBrowserScreen
 import org.videolan.vlc.kaspresso.screens.MainScreen
+import org.videolan.vlc.kaspresso.utils.ensureAppIsOpen
 
 /**
  * Тест-кейс: Браузер файлов (Browse)
@@ -89,7 +90,7 @@ class FileBrowserTest : KaspressoUITest() {
         }
 
         step("ШАГ 5: Нажать Back — вернуться к корневому экрану браузера") {
-            androidx.test.espresso.Espresso.pressBack()
+            MainScreen.pressBack()
             MainBrowserScreen {
                 flakySafely { localEntry.isVisible() }
             }

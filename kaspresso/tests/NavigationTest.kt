@@ -9,6 +9,7 @@ import io.qameta.allure.kotlin.Story
 import org.junit.Test
 import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.MainScreen
+import org.videolan.vlc.kaspresso.utils.ensureAppIsOpen
 
 /**
  * Тест-кейс: Навигация по основным разделам приложения

@@ -14,11 +14,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Tests wait for conditions (utils/Await.kt), not for time. The watchdog's own timer is not a wait.
-      - name: No Thread.sleep outside the wait helper
+      # Tests wait for conditions with Kaspresso (flakySafely, continuously, self-retrying Kakao checks), not for time.
+      - name: No sleeps and no raw Espresso in the tests
         run: |
-          if grep -rnE "(Thread|SystemClock)\.sleep|TimeUnit\.[A-Z]+\.sleep" kaspresso | grep -v -e "kaspresso/utils/Await.kt" -e "kaspresso/utils/MainLooperWatchdog.kt"; then
-            echo "::error::sleep in tests: use awaitThat / awaitUi / waitFor"
+          if grep -rnE "(Thread|SystemClock)\.sleep|TimeUnit\.[A-Z]+\.sleep" kaspresso; then
+            echo "::error::sleep in tests: wait for a condition with flakySafely or continuously"
+            exit 1
+          fi
+          if grep -rnE "\bonView\(" kaspresso; then
+            echo "::error::raw onView: describe the view in kaspresso/screens and use it through Kakao"
             exit 1
           fi
 

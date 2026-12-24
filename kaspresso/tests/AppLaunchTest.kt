@@ -13,6 +13,7 @@ import java.util.regex.Pattern
 import org.junit.Test
 import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.MainScreen
+import org.videolan.vlc.kaspresso.utils.dismissTransientDialogsIfPresent
 
 /**
  * Тест-кейс: Запуск приложения VLC Android

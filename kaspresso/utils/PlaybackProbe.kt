@@ -2,6 +2,7 @@ package org.videolan.vlc.kaspresso.utils
 
 import android.support.v4.media.session.PlaybackStateCompat
 import androidx.test.platform.app.InstrumentationRegistry
+import com.kaspersky.kaspresso.testcases.core.testcontext.BaseTestContext
 import org.videolan.medialibrary.interfaces.Medialibrary
 import org.videolan.vlc.PlaybackService
 
@@ -23,6 +24,12 @@ object PlaybackProbe {
         val repeat: Int,
         val hasNext: Boolean,
         val canShuffle: Boolean,
+        /** File name of the media libvlc has loaded, see [awaitTrackPlaying]. */
+        val loadedFile: String?,
+        /** Position reported by libvlc itself; -1 while the media is still opening. */
+        val playerTimeMs: Long,
+        /** Length of the loaded media reported by libvlc itself; 0 or less while it is not known. */
+        val playerLengthMs: Long,
     )
 
     private fun <T> onMain(block: () -> T): T {
@@ -46,13 +53,15 @@ object PlaybackProbe {
                 repeat = it.repeatType,
                 hasNext = it.hasNext(),
                 canShuffle = it.canShuffle(),
+                loadedFile = it.mediaplayer.media?.let { media ->
+                    // getMedia() retains the media: release it, or every poll leaks one.
+                    media.uri?.lastPathSegment.also { media.release() }
+                },
+                playerTimeMs = it.mediaplayer.time,
+                playerLengthMs = it.mediaplayer.length,
             )
         }
     }
-
-    /** Waits until the service reports a state accepted by [ok]; the service may not exist yet. */
-    fun await(what: String, timeoutMs: Long = 10_000, ok: (Snap) -> Boolean): Snap =
-        awaitThat(what, timeoutMs, probe = { snapshot() }, ok = { it != null && ok(it) })!!
 
     fun seekTo(ms: Long) = onMain { checkNotNull(PlaybackService.instance) { "PlaybackService is not running" }.setTime(ms) }
 
@@ -86,3 +95,27 @@ object PlaybackProbe {
         }
     }
 }
+
+/**
+ * Waits with Kaspresso's [flakySafely][BaseTestContext.flakySafely] until the service reports a state accepted by
+ * [ok], and returns that state. The service may not exist yet. On timeout the error has [what] and the last state.
+ */
+fun BaseTestContext.awaitPlayback(what: String, timeoutMs: Long = 10_000, ok: (PlaybackProbe.Snap) -> Boolean): PlaybackProbe.Snap =
+    flakySafely(timeoutMs = timeoutMs, failureMessage = "Playback service: $what") {
+        val snap = PlaybackProbe.snapshot()
+        if (snap == null || !ok(snap)) throw AssertionError("last state: $snap")
+        snap
+    }
+
+/**
+ * Waits until [fileName] is really the track being played, at [fromMs] or later.
+ *
+ * The queue index and the title change as soon as next() is called, but the service keeps reporting the time and
+ * length of the previous track until libvlc has opened the new one (PlayerController.progress is not reset). A
+ * command sent in that gap is lost: a pause() did nothing and the test failed 10 s later with the track at 9110 ms
+ * (runs 50812116248, 50828875638). So ask libvlc which file it has loaded and how far it is.
+ */
+fun BaseTestContext.awaitTrackPlaying(fileName: String, fromMs: Long = 1_000, timeoutMs: Long = 20_000): PlaybackProbe.Snap =
+    awaitPlayback("$fileName plays past $fromMs ms", timeoutMs) {
+        it.loadedFile == fileName && it.playing && it.playerLengthMs > 0 && it.playerTimeMs >= fromMs
+    }

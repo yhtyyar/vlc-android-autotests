@@ -12,6 +12,7 @@ import org.videolan.vlc.kaspresso.screens.MainScreen
 import org.videolan.vlc.kaspresso.screens.MoreScreen
 import org.videolan.vlc.kaspresso.screens.NetworkStreamScreen
 import org.videolan.vlc.kaspresso.screens.SettingsScreen
+import org.videolan.vlc.kaspresso.utils.ensureAppIsOpen
 
 /**
  * Тест-кейс: Меню "More" (Больше)
@@ -95,7 +96,7 @@ class MoreMenuTest : KaspressoUITest() {
         }
 
         step("ШАГ 5: Нажать Back — вернуться к меню More") {
-            androidx.test.espresso.Espresso.pressBack()
+            MainScreen.pressBack()
             MoreScreen {
                 flakySafely { settingsButton.isVisible() }
             }
@@ -113,7 +114,7 @@ class MoreMenuTest : KaspressoUITest() {
         }
 
         step("ШАГ 7: Нажать Back — вернуться к меню More") {
-            androidx.test.espresso.Espresso.pressBack()
+            MainScreen.pressBack()
             MoreScreen {
                 flakySafely { settingsButton.isVisible() }
             }
