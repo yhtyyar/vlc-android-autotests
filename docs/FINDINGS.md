@@ -24,7 +24,7 @@ pitfalls I hit. Each item was confirmed from a UI dump, a stack trace or logcat,
   `rewindSeeksBackByJumpDelay`, the first video test of the run, failed after 20 s with `playing=false, timeMs=0`,
   before any seek. The libvlc thread that opens the video logged `Building font databases.` and stayed silent for
   20.05 s; Fontconfig cache files appeared at the end of that gap, and the codec opened within 0.3 s after it. In the
-  next video tests of the same run the same step took under 0.03 s. In five other saved runs the first video waited
+  next video tests of the same run the same step took under 0.03 s. In eight other saved runs the first video waited
   9-16 s for the same step, so the old 20 s limit was close to the edge every time. Why it takes that long on this
   emulator is not established, and I have not measured it on a phone. `PlayVideo` now waits up to 60 s for the start;
   the limits of the other checks are unchanged.

@@ -93,5 +93,6 @@ unexpectedly. (The suite has 21 tests since then: the 5 `AwaitSelfTest` self-tes
 TC-004.3, the false pass of the previous run, now fails, and TC-004.4 and TC-004.5 fail at the Previous click instead of
 in the setup.
 
-After this run Next and Previous are tapped through Kautomator instead of Kakao (`6fc18f8`). The assertions did not
-change, but the mutation run was not repeated on that commit.
+After this run Next and Previous were moved from Kakao to Kautomator taps (`6fc18f8`), so the mutation run was repeated.
+Run [51569164363](https://github.com/yhtyyar/vlc-android-autotests/actions/runs/51569164363) on commit `c9bb3f7`:
+**12 passed, 9 failed**, the same nine tests at the same checks as in the table above.
