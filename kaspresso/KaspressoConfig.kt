@@ -2,6 +2,7 @@ package org.videolan.vlc.kaspresso
 
 import com.kaspersky.components.alluresupport.withAllureSupport
 import com.kaspersky.kaspresso.kaspresso.Kaspresso
+import com.kaspersky.kaspresso.params.SystemDialogsSafetyParams
 import org.videolan.vlc.kaspresso.utils.DemoMode
 
 /**
@@ -15,6 +16,9 @@ import org.videolan.vlc.kaspresso.utils.DemoMode
 object KaspressoConfig {
 
     val builder: Kaspresso.Builder = Kaspresso.Builder.withAllureSupport {
+        // By default Kaspresso takes the keyboard for a system dialog and presses Back, which would close the search.
+        systemDialogsSafetyParams = SystemDialogsSafetyParams.default().copy(shouldIgnoreKeyboard = true)
+
         beforeEachTest {
             DemoMode.apply(device.uiDevice)
         }

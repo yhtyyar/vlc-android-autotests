@@ -71,7 +71,7 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
     @get:Rule(order = -1)
     val hangWatchdog = object : ExternalResource() {
         override fun before() {
-            watchdog = MainLooperWatchdog(javaClass.simpleName).also { it.start() }
+            watchdog = MainLooperWatchdog(this@KaspressoUITest.javaClass.simpleName).also { it.start() }
         }
 
         override fun after() {

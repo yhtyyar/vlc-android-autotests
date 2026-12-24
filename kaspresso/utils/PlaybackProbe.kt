@@ -101,19 +101,20 @@ object PlaybackProbe {
  * [ok], and returns that state. The service may not exist yet. On timeout the error has [what] and the last state.
  */
 fun BaseTestContext.awaitPlayback(what: String, timeoutMs: Long = 10_000, ok: (PlaybackProbe.Snap) -> Boolean): PlaybackProbe.Snap =
-    flakySafely(timeoutMs = timeoutMs, failureMessage = "Playback service: $what") {
+    flakySafely(timeoutMs = timeoutMs) {
         val snap = PlaybackProbe.snapshot()
-        if (snap == null || !ok(snap)) throw AssertionError("last state: $snap")
+        // The state goes into the message itself: the CI summary shows only its first line.
+        if (snap == null || !ok(snap)) throw AssertionError("Playback service: $what; last state: $snap")
         snap
     }
 
 /**
  * Waits until [fileName] is really the track being played, at [fromMs] or later.
  *
- * The queue index and the title change as soon as next() is called, but the service keeps reporting the time and
- * length of the previous track until libvlc has opened the new one (PlayerController.progress is not reset). A
- * command sent in that gap is lost: a pause() did nothing and the test failed 10 s later with the track at 9110 ms
- * (runs 50812116248, 50828875638). So ask libvlc which file it has loaded and how far it is.
+ * next() changes the queue index at once, but the new file is opened by a coroutine a moment later; until then the
+ * previous track keeps playing and the service reports its time. A command sent in that gap goes to the old track:
+ * a pause() was lost and the test failed 10 s later with the second track at 9110 ms (runs 50812116248,
+ * 50828875638). So ask libvlc which file it has loaded and how far it is.
  */
 fun BaseTestContext.awaitTrackPlaying(fileName: String, fromMs: Long = 1_000, timeoutMs: Long = 20_000): PlaybackProbe.Snap =
     awaitPlayback("$fileName plays past $fromMs ms", timeoutMs) {

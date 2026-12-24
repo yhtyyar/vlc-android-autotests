@@ -1,5 +1,6 @@
 package org.videolan.vlc.kaspresso.tests
 
+import androidx.test.uiautomator.Until
 import com.kaspersky.kaspresso.testcases.core.testcontext.BaseTestContext
 import com.kaspersky.kaspresso.testcases.core.testcontext.TestContext
 import io.qameta.allure.kotlin.Description
@@ -184,7 +185,8 @@ class VideoPlaybackTest : KaspressoUITest() {
                 videoGridList.isVisible()
                 videoTab.isVisible()
             }
-            PlayerScreen.playPauseButton.doesNotExist()
+            // UiAutomator looks at every window; Espresso would only look at the one with the grid.
+            assertTrue("the player overlay is gone", device.uiDevice.wait(Until.gone(PlayerScreen.playButtonInAnyWindow), 5_000))
             device.screenshots.take("video_back_to_grid")
         }
     }
