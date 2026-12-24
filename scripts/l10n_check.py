@@ -28,6 +28,7 @@ CHECKS = {
     "format-lost": ("warning", "a value the English text shows is not shown"),
     "format-literal": ("warning", "the string is not formatted, so the user sees the raw placeholder"),
     "plural-number": ("error", "a plural form without the number is also used for other numbers"),
+    "plural-zero": ("warning", "a plural form without the number is also used for 0, if the app shows 0"),
     "plural-other": ("error", "no form for some numbers and no 'other': Resources.NotFoundException"),
     "plural-category": ("warning", "a form the language needs is missing, 'other' is shown instead"),
     "array-length": ("error", "entries and values do not match: wrong choice or a crash"),
@@ -41,7 +42,7 @@ CHECKS = {
     "number-lost": ("warning", "a number of the English text (a limit, a duration) is missing"),
     "mixed-script": ("warning", "Latin look-alikes inside a Cyrillic word: search and TalkBack miss the word"),
     "alias-folder": ("warning", "two folders of one language with different content, a device reads only one"),
-    "glued-number": ("warning", "no space between the number and the word"),
+    "glued": ("warning", "no space between the word and the value"),
     "newline": ("warning", "a line break at the start or the end is lost or added: lines run together"),
     "newline-inside": ("info", "a text of several lines became one line"),
     "edge-space": ("info", "a visible space at the start or the end differs from the English text"),
@@ -350,6 +351,20 @@ def script(char):
     return unicodedata.name(char, "").split(" ")[0]
 
 
+def glued_placeholder(en, tr):
+    """"%dвидео" or "на:%s" where English has a space. Suffixes ("%s-ის", "%sga") are normal, so after the
+    placeholder only %d is checked; an Arabic or Hebrew one-letter word is written together with the next one."""
+    after = re.search(r"%(?:\d+\$)?d([^\W\d_])", tr)
+    if after and re.search(r"%(?:\d+\$)?d ", en) and script(after[1]) not in NO_SPACE_SCRIPTS:
+        return after[0]
+    en, before = PLACEHOLDER.sub("%", en), re.search(r"([^\W\d_]+):?%", PLACEHOLDER.sub("%", tr))
+    if before and re.search(r"\w:? %", en) and not re.search(r"\w:?%", en):
+        kind = script(before[1][-1])
+        if kind not in NO_SPACE_SCRIPTS and (len(before[1]) > 1 or kind not in ("ARABIC", "HEBREW")):
+            return before[0]
+    return None
+
+
 def ascii_digits(text):
     """Arabic, Persian, Devanagari... digits as 0-9."""
     return "".join(str(unicodedata.digit(c, c)) for c in text)
@@ -382,9 +397,9 @@ def check_text(en, tr, locale):
         yield "newline-inside", "no line breaks inside the text any more"
     if re.search(r"\S  +\S", tr.shown) and not re.search(r"\S  +\S", en.shown):
         yield "double-space", "double space"
-    glued = re.search(r"%(?:\d+\$)?d([^\W\d_])", tr.shown)
-    if glued and re.search(r"%(?:\d+\$)?d ", en.shown) and script(glued[1]) not in NO_SPACE_SCRIPTS:
-        yield "glued-number", f"no space in “{glued[0]}”"
+    glued = glued_placeholder(en.shown, tr.shown)
+    if glued:
+        yield "glued", f"no space in “{glued}”"
     for word in WORD.findall(PLACEHOLDER.sub(" ", tr.shown)):
         latin = {c for c in word if script(c) == "LATIN"}
         if latin and latin <= LOOKALIKES and any(script(c) == "CYRILLIC" for c in word):
@@ -455,7 +470,7 @@ def check_plural(en_forms, tr_forms, locale):
         if category not in tr_forms:
             continue
         text = tr_forms[category].shown
-        general = [q for q in quantities if not (special_one and q == 1)]
+        general = [q for q in quantities if q > 1 or not special_one]
         problem = format_problem(text, other) if general else None
         if special_one and 1 in quantities:
             problem_one = format_problem(text, one)
@@ -463,9 +478,10 @@ def check_plural(en_forms, tr_forms, locale):
                 yield "format-crash", f"quantity 1 uses form '{category}': {problem_one}", category
         if problem:
             yield "format-crash", f"form '{category}': {problem}", category
-        elif number and len(quantities) > 1 and number not in parse_format(text)[0]:
-            yield "plural-number", f"form '{category}' has no number but is used for {examples(quantities)}", category
-        elif number and special_one and category == "one" and len(quantities) > 1:
+        elif number and general and len(quantities) > 1 and number not in parse_format(text)[0]:
+            code = "plural-number" if quantities[-1] > 1 else "plural-zero"
+            yield code, f"form '{category}' has no number but is used for {examples(quantities)}", category
+        elif number and special_one and category == "one" and general:
             yield "plural-number", f"form 'one' shows argument 1 as text for {examples(general)}", category
         elif general and set(other) - set(parse_format(text)[0]) - {number}:
             yield "format-lost", f"form '{category}' does not show every argument", category
@@ -503,6 +519,12 @@ def check_arrays(english, resolve, locale):
                        " / ".join(sources), name)
 
 
+def needs_translation(entry):
+    """Arrays are left out: they hold references to strings and values for the code."""
+    return entry.translatable and entry.kind != "string-array" and any(
+        t.shown and not t.ref for t in entry.forms.values())
+
+
 def check_locale(module, english, locales, locale):
     """All findings of one locale and the list of keys it does not translate."""
     entries, findings, missing = locales[locale], [], []
@@ -517,7 +539,7 @@ def check_locale(module, english, locales, locale):
 
     for (kind, key), source in english.items():
         entry = entries.get((kind, key))
-        if source.translatable and entry is None and any(t.shown and not t.ref for t in source.forms.values()):
+        if entry is None and needs_translation(source):
             missing.append(key)
         if kind == "string" and entry and not entry.forms[""].ref:
             en, tr = source.forms[""], entry.forms[""]
@@ -566,7 +588,7 @@ def check_module(res_dir, wanted=()):
     findings += check_aliases(module, locales)
     if wanted:
         findings = [f for f in findings if f.locale in wanted]
-    total = sum(e.translatable and any(t.shown and not t.ref for t in e.forms.values()) for e in english.values())
+    total = sum(map(needs_translation, english.values()))
     coverage, missing = {}, {}
     for locale in sorted(locales):
         if wanted and locale not in wanted:

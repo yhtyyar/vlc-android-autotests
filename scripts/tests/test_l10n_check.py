@@ -62,7 +62,7 @@ class L10nTestCase(unittest.TestCase):
 
 
 class AaptTextTest(unittest.TestCase):
-    """Expected values were taken from `aapt2 compile` + `aapt2 dump apc` (build-tools 36.0.0)."""
+    """Expected values were taken from `aapt2 compile` and `aapt2 dump apc` (build-tools 36.0.0)."""
 
     def test_same_as_aapt2(self):
         for raw, shown in (("  text  ", "text"), ("a   b", "a b"), ("a\n   b", "a b"), ('"  a   b  "', "  a   b  "),
@@ -112,7 +112,7 @@ class PluralTest(L10nTestCase):
         self.assertIn("1, 21, 31, 41", found[0].message)
 
     def test_french_uses_one_for_zero(self):
-        self.assertEqual(self.codes(self.EN, plural(one="1 album", other="%d albums"), "fr"), ["plural-number"])
+        self.assertEqual(self.codes(self.EN, plural(one="1 album", other="%d albums"), "fr"), ["plural-zero"])
 
     def test_missing_forms(self):
         self.assertEqual(self.codes(self.EN, plural(one="%d альбом", other="%d альбомов")), ["plural-category"])
@@ -123,7 +123,7 @@ class PluralTest(L10nTestCase):
         en = plural(one="1 of the items is in %s", other="%d of the items are in %s")
         self.assertEqual(self.codes(en, plural(other="%d × %s"), "ja"), ["format-crash"])
         self.assertEqual(self.codes(en, plural(one="1 × %s", other="%d × %s"), "de"), [])
-        self.assertEqual(self.codes(en, plural(one="1 × %s", other="%s × %d"), "hi"), ["format-crash", "plural-number"])
+        self.assertEqual(self.codes(en, plural(one="1 × %s", other="%s × %d"), "hi"), ["format-crash"])
 
     def test_english_forms_with_the_plural_rule_of_the_device(self):
         found = self.findings([self.EN, string("Play", "play")], string("Играть", "play"))
@@ -161,7 +161,7 @@ class TextTest(L10nTestCase):
     def test_correct(self):
         for en, tr in (("Say \\\"hi\\\"", "Скажи «привет»"), ("a\\nb", "а\\nб"), ("Don\\'t", '"Don\'t"'),
                        ("Search…", "Поиск..."), ("Read/unread", "Прочитано/непрочитано"), ("Done.", "Готово"),
-                       ("Up to 60000 ms", "До 60 000 мс"), ("Hz %d ", "Гц %d")):
+                       ("Up to 60000 ms", "До 60 000 мс"), ("Hz %d ", "Гц %d"), ("Play %s now", "%sი"), ("%1$s or %2$s", "%2$s%1$s")):
             with self.subTest(en=en, tr=tr):
                 self.assertEqual(self.codes(en, tr), [])
 
@@ -171,7 +171,8 @@ class TextTest(L10nTestCase):
                              ("empty", "Play", " "), ("markup", "<b>Play</b> it", "Играть"),
                              ("markup", "&lt;b>Play&lt;/b> it", "Играть"), ("newline", "Codec: %s\\n", "Кодек: %s"),
                              ("newline-inside", "One\\nTwo", "Раз, два"), ("edge-space", "by", "\\u0020от"),
-                             ("double-space", "a b", '"а  б"'), ("glued-number", "%d movies", "%dфильма"),
+                             ("double-space", "a b", '"а  б"'), ("glued", "%d movies", "%dфильма"),
+                             ("glued", "Ends at: %s", "До:%s"), ("glued", "Play %s", "Играть%s"),
                              ("mixed-script", "Seconds", "\u0063екунды"), ("number-lost", "At least 15 min", "Недолго"),
                              ("punctuation", "Sure?", "Точно"), ("identical", "Source code", "Source code"),
                              ("length", "Clear log", "Очистить журнал событий приложения")):
@@ -188,7 +189,8 @@ class TextTest(L10nTestCase):
 
 class ModuleTest(L10nTestCase):
     def test_coverage_counts_only_translatable(self):
-        self.write("values", string("Play", "a"), string("Stop", "b"), string("VLC", "c", ' translatable="false"'))
+        self.write("values", string("Play", "a"), string("Stop", "b"), string("VLC", "c", ' translatable="false"'),
+                   array("v", "0", "1"))
         self.write("values-ru", string("Играть", "a"))
         self.write("values-land", '<dimen name="x">1dp</dimen>')
         module, coverage, _, missing = l10n_check.check_module(self.res)
@@ -204,6 +206,16 @@ class ModuleTest(L10nTestCase):
         self.write("values-id", string("Putar", "a"))
         self.assertEqual(l10n_check.check_module(self.res)[2], [])
 
+    def test_linked_folder_is_read_once(self):
+        """values-iw is a link to values-he upstream."""
+        self.write("values", string("Play", "a"))
+        self.write("values-he", string("נגן", "a"))
+        try:
+            (self.res / "values-iw").symlink_to("values-he", target_is_directory=True)
+        except OSError:
+            self.skipTest("no permission to create links")
+        self.assertEqual(list(l10n_check.check_module(self.res)[1]), ["he"])
+
 
 class CommandLineTest(L10nTestCase):
     def setUp(self):
@@ -216,7 +228,7 @@ class CommandLineTest(L10nTestCase):
         self.assertEqual(self.run_main()[0], 1)
         self.assertEqual(self.run_main("--baseline", self.baseline, "--update-baseline")[0], 0)
         self.assertEqual(json.loads(self.baseline.read_text(encoding="utf-8")),
-                         {"known": ["app/ru/a/format-crash", "app/ru/b/glued-number"]})
+                         {"known": ["app/ru/a/format-crash", "app/ru/b/glued"]})
         self.assertEqual(self.run_main("--baseline", self.baseline, "--strict")[0], 0)
 
         self.write("values-ru", string("Удалить %d", "a"), string("%", "b"))
@@ -233,7 +245,7 @@ class CommandLineTest(L10nTestCase):
     def test_reports(self):
         self.run_main("--json", self.root / "o.json", "--markdown", self.root / "o.md")
         report = json.loads((self.root / "o.json").read_text(encoding="utf-8"))
-        self.assertEqual([f["id"] for f in report["findings"]], ["app/ru/a/format-crash", "app/ru/b/glued-number"])
+        self.assertEqual([f["id"] for f in report["findings"]], ["app/ru/a/format-crash", "app/ru/b/glued"])
         self.assertEqual(report["coverage"]["app"]["ru"]["percent"], 100.0)
         self.assertIn("| error | format-crash | app values-ru/strings.xml:1 | `a` |",
                       (self.root / "o.md").read_text(encoding="utf-8"))
