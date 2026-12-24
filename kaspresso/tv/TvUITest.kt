@@ -2,6 +2,7 @@ package org.videolan.vlc.kaspresso.tv
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.util.Log
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.IdlingPolicies
@@ -48,6 +49,8 @@ abstract class TvUITest : TestCase(KaspressoConfig.builder) {
 
         private const val UI_AUTOMATOR_IDLE_TIMEOUT_MS = 1_000L
 
+        private const val LOG_TAG = "TvUITest"
+
         private fun buildPermissionList(): Array<String> {
             val permissions = mutableListOf("android.permission.READ_EXTERNAL_STORAGE")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -90,7 +93,11 @@ abstract class TvUITest : TestCase(KaspressoConfig.builder) {
 
     protected val context: Context = ApplicationProvider.getApplicationContext()
 
-    /** True on a real leanback image. Recorded in the report, never used to weaken an assertion. */
+    /**
+     * True on a real leanback image. Written to logcat at the start of every test and never used to weaken an
+     * assertion: the suite also runs on a phone image, and the report should say which one it was rather than
+     * call a phone run an Android TV run (scripts/ci_emulator_tv_tests.sh writes the same into device.txt).
+     */
     protected val isTelevision: Boolean
         get() = context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
 
@@ -105,6 +112,7 @@ abstract class TvUITest : TestCase(KaspressoConfig.builder) {
         Configurator.getInstance().waitForIdleTimeout = UI_AUTOMATOR_IDLE_TIMEOUT_MS
         device.uiDevice.executeShellCommand("settings put system screen_off_timeout 1800000")
         context.startMedialibrary(coroutineContextProvider = TestCoroutineContextProvider())
+        Log.i(LOG_TAG, "leanback image: $isTelevision (API ${Build.VERSION.SDK_INT})")
         beforeTest()
     }
 

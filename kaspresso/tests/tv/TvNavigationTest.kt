@@ -117,7 +117,7 @@ class TvNavigationTest : TvUITest() {
         }
 
         step("Open it with the centre key") {
-            Remote.press(this, Key.CENTER)
+            Remote.pressOnly(this, Key.CENTER)
             flakySafely(timeoutMs = 10_000) {
                 assertFalse(
                     "the centre key did not leave the home screen",
@@ -128,7 +128,7 @@ class TvNavigationTest : TvUITest() {
         }
 
         step("Press Back and land on the same card") {
-            Remote.press(this, Key.BACK)
+            Remote.pressOnly(this, Key.BACK)
             TvMainScreen.awaitLoaded(this)
             val afterBack = Remote.awaitFocusLabel(this)
             assertEquals("Back did not restore the focus to the card it was opened from", cardLabel, afterBack)

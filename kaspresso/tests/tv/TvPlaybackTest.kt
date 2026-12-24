@@ -1,16 +1,13 @@
 package org.videolan.vlc.kaspresso.tests.tv
 
-import androidx.test.uiautomator.By
+import com.kaspersky.kaspresso.testcases.core.testcontext.TestContext
 import io.qameta.allure.kotlin.Description
 import io.qameta.allure.kotlin.Epic
 import io.qameta.allure.kotlin.Feature
 import io.qameta.allure.kotlin.Severity
 import io.qameta.allure.kotlin.SeverityLevel
 import io.qameta.allure.kotlin.Story
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.kaspersky.kaspresso.testcases.core.testcontext.TestContext
 import org.videolan.vlc.kaspresso.screens.tv.TvMainScreen
 import org.videolan.vlc.kaspresso.tv.Remote
 import org.videolan.vlc.kaspresso.tv.Remote.Key

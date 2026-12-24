@@ -41,8 +41,11 @@ object TvMainScreen {
     fun awaitLoaded(test: BaseTestContext, timeoutMs: Long = 30_000) {
         test.flakySafely(timeoutMs = timeoutMs) {
             val device = test.device.uiDevice
-            device.wait(Until.hasObject(rowsDock), 1_000)
-                ?: throw AssertionError("the TV home screen has no rows yet")
+            // UiDevice.wait returns false instead of null when the condition never holds, so the result is
+            // checked and not elvis-ed; flakySafely is what actually waits here.
+            if (!device.wait(Until.hasObject(rowsDock), 1_000)) {
+                throw AssertionError("the TV home screen has no rows yet")
+            }
             if (device.hasObject(progress)) throw AssertionError("the TV home screen is still loading")
         }
     }
