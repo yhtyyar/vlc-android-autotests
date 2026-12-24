@@ -35,7 +35,7 @@ SUDO=""
 log() { echo "[setup] $*"; }
 
 # ── OS packages ───────────────────────────────────────────────────────────────────────────────────
-# ffmpeg: scripts/gen_media.sh generates the fixtures. python3: scripts/junit_summary.py.
+# ffmpeg: scripts/gen_media.sh generates the fixtures. python3: scripts/run_report.py.
 # procps: scripts/ci_emulator_tests.sh stops its snapshot loop with pkill.
 BASE_PKGS=(ca-certificates curl unzip git ffmpeg python3 procps)
 # The emulator binary links against X, GL and audio libraries even with -no-window. Package names differ

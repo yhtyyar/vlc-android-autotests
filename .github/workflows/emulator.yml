@@ -13,6 +13,15 @@ on:
       - '.github/workflows/emulator.yml'
   workflow_dispatch:
     inputs:
+      suite:
+        description: "regression: every phone test. smoke: the tests annotated with @Smoke."
+        type: choice
+        options: [ regression, smoke ]
+        default: regression
+      test_class:
+        description: "Debugging: run only these classes (fully qualified, comma separated, class#method works). Overrides suite."
+        type: string
+        default: ''
       mutant:
         description: "Mutation run: build the app with deliberately broken controls (patches/mutants/<name>.patch, e.g. noop-controls). The run is expected to be red; see docs/MUTATION.md. Leave empty for a normal run."
         type: string
@@ -104,7 +113,7 @@ jobs:
             ~/.android/adb*
           key: ${{ steps.avd-cache.outputs.cache-primary-key }}
 
-      - name: Run org.videolan.vlc.kaspresso on the emulator
+      - name: Run the suite on the emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ env.API_LEVEL }}
@@ -118,6 +127,9 @@ jobs:
           disable-animations: true
           script: scripts/ci_emulator_tests.sh
         env:
+          # A push has no inputs: main always gets the full regression.
+          SUITE: ${{ inputs.suite || 'regression' }}
+          TEST_CLASS: ${{ inputs.test_class }}
           MUTANT: ${{ inputs.mutant }}
 
       - name: Upload test results, logcat and device artifacts

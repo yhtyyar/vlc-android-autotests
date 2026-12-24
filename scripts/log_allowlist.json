@@ -1,0 +1,30 @@
+[
+  {
+    "pattern": "^libvlc: libvlc demux: (Couldn't find device name|DVDOpenFilePath:findDVDFile|vm: vm: failed to read VIDEO_TS)",
+    "reason": "libvlc probes a folder as a DVD disc and a normal folder is not one"
+  },
+  {
+    "pattern": "^libvlc: libvlc (stream: cannot open file|input: VLC is unable to open the MRL) .*/Android/(data|obb)/",
+    "reason": "Android 11 closes Android/data and Android/obb to apps, all-files access included"
+  },
+  {
+    "pattern": "^libvlc: libvlc input: Your input can't be opened",
+    "reason": "header of the message; the next line names the MRL and is listed on its own unless it is known too"
+  },
+  {
+    "pattern": "^libvlc: libvlc window: request \\S+ not implemented",
+    "reason": "the Android video window has no such control; playback goes on and the video tests pass"
+  },
+  {
+    "pattern": "^libvlc: .*GetStaticFieldID\\(AudioFormat\\.ENCODING_PCM_32BIT\\) failed",
+    "reason": "the constant exists from API 31, the CI emulator is API 30"
+  },
+  {
+    "pattern": "^libvlc: (Fontconfig error|Cannot load default config file)",
+    "reason": "no fontconfig file on Android; libvlc then builds its font cache itself (docs/FINDINGS.md)"
+  },
+  {
+    "pattern": "NoSuchMethodError.*forceEnableAppTracing",
+    "reason": "androidx.test expects a newer androidx.tracing than the app ships; test tooling, not the app"
+  }
+]
