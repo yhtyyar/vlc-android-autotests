@@ -53,6 +53,12 @@ tracks (`TestMediaProvider.kt` now provides three tracks; `shuffleIsNotOfferedFo
 Not covered: Android TV (D-pad) navigation, equalizer, subtitles, playlist creation. Playlist creation has no
 standalone flow in the app, only the "Add to playlist" context menu, which the upstream Espresso tests already cover.
 
+Six of the app-facing findings are written up as bug reports in
+[Issues](https://github.com/yhtyyar/vlc-android-autotests/issues?q=is%3Aissue+label%3Aupstream): steps, expected
+versus actual, the artifact that shows it, severity and a "done when". They describe VLC for Android at the pinned
+commit, not this suite, and they are filed here rather than upstream: I have only reproduced them on an emulator.
+The rest of the notes, including the test-infrastructure pitfalls, stay in `docs/FINDINGS.md`.
+
 ## Layout
 
 ```
