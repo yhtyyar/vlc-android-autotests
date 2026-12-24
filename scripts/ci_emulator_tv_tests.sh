@@ -8,8 +8,8 @@
 # Exit code: the result of the suite.
 #
 # Why a second script and not a flag on ci_emulator_tests.sh: the phone run and the TV run share almost
-# nothing but the Gradle task. The TV run installs on a leanback image, filters a different package, needs no
-# .nomedia marker (the TV suite records no video) and is short enough not to need the hang snapshots.
+# nothing but the Gradle task. The TV run installs on a leanback image, filters a different package and is short
+# enough not to need the hang snapshots.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -43,6 +43,11 @@ LOGCAT_PID=$!
 
 gradle -p "$UP" :application:app:installDebug --console=plain -q
 adb shell appops set --uid "$APP" MANAGE_EXTERNAL_STORAGE allow || true
+
+# Kaspresso records every test into /sdcard/Documents. Without this marker the medialibrary indexes those videos,
+# and they fill the Video row in front of the fixture (run 51677632631: "7 videos", no sample_video card).
+adb shell mkdir -p /sdcard/Documents
+adb shell touch /sdcard/Documents/.nomedia
 
 echo "::group::Android TV suite"
 timeout --kill-after=30s "$LIMIT" gradle -p "$UP" :application:app:connectedDebugAndroidTest \

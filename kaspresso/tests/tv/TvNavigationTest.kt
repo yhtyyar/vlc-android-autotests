@@ -87,10 +87,11 @@ class TvNavigationTest : TvUITest() {
     @Description("TC-103: the focused element is on screen and inside the rows, so the user can see where they are.")
     fun theFocusedElementIsVisible() = run {
         step("Wait for the TV home screen") { TvMainScreen.awaitLoaded(this) }
-        step("Move one row down and look at the focused node") {
-            Remote.press(this, Key.DOWN)
+        step("The focus starts in the headers; Right takes it into the row of cards") {
+            assertTrue("the focus did not start in the headers", TvMainScreen.headersAreFocused(this))
+            Remote.press(this, Key.RIGHT)
             val focused = Remote.focused(this)
-            assertNotNull("nothing is focused after moving down a row", focused)
+            assertNotNull("nothing is focused after moving into a row", focused)
             val bounds = focused!!.visibleBounds
             assertFalse("the focused element is not visible on screen: $bounds", bounds.isEmpty)
             device.screenshots.take("tv_focus_visible")
@@ -98,10 +99,7 @@ class TvNavigationTest : TvUITest() {
         step("The focus is inside the rows, not somewhere off the layout") {
             val rows = device.uiDevice.findObject(TvMainScreen.rowsDock)
             assertNotNull("the rows container is gone", rows)
-            assertNotNull(
-                "the focus left the rows container without the test asking it to",
-                rows!!.findObject(By.focused(true))
-            )
+            assertNotNull("Right did not take the focus into the rows", rows!!.findObject(By.focused(true)))
         }
     }
 
@@ -117,7 +115,7 @@ class TvNavigationTest : TvUITest() {
 
         var cardLabel = ""
         step("Walk down to the \"$settingsLabel\" card") {
-            cardLabel = focusCard(settingsLabel)
+            cardLabel = TvMainScreen.focusCard(this, context.getString(R.string.other), settingsLabel)
         }
 
         step("Open it with the centre key") {
@@ -134,37 +132,13 @@ class TvNavigationTest : TvUITest() {
         step("Press Back and land on the same card") {
             Remote.pressOnly(this, Key.BACK)
             TvMainScreen.awaitLoaded(this)
-            val afterBack = Remote.awaitFocusLabel(this)
-            assertEquals("Back did not restore the focus to the card it was opened from", cardLabel, afterBack)
+            flakySafely {
+                assertEquals(
+                    "Back did not restore the focus to the card it was opened from",
+                    cardLabel, Remote.awaitFocusLabel(this)
+                )
+            }
             device.screenshots.take("tv_back_focus_restored")
         }
-    }
-
-    /**
-     * Moves the focus onto the card whose label contains [text] and returns the label that is then focused.
-     *
-     * Down walks the rows and Right walks a row; the Other row is the last one built in `MainTvFragment`, so
-     * a bounded walk reaches it on any library. The walk stops as soon as the card is focused, which is also
-     * the assertion: a card that can be seen but never focused is a defect of its own on a television.
-     */
-    private fun TestContext<Unit>.focusCard(text: String): String {
-        TvMainScreen.awaitCard(this, text)
-        repeat(MAX_ROWS) {
-            repeat(MAX_CARDS_IN_ROW) {
-                val label = Remote.awaitFocusLabel(this)
-                if (label.contains(text, ignoreCase = true)) return label
-                Remote.press(this, Key.RIGHT)
-            }
-            Remote.press(this, Key.DOWN)
-        }
-        throw AssertionError("\"$text\" is on screen but the remote never managed to focus it")
-    }
-
-    private companion object {
-        /** `MainTvFragment` builds ten rows at most; the walk is bounded so a failure is a failure, not a hang. */
-        const val MAX_ROWS = 12
-
-        /** Enough to cross a row of cards on the home screen. */
-        const val MAX_CARDS_IN_ROW = 12
     }
 }

@@ -8,6 +8,7 @@ import io.qameta.allure.kotlin.Severity
 import io.qameta.allure.kotlin.SeverityLevel
 import io.qameta.allure.kotlin.Story
 import org.junit.Test
+import org.videolan.vlc.R
 import org.videolan.vlc.kaspresso.screens.tv.TvMainScreen
 import org.videolan.vlc.kaspresso.tv.Remote
 import org.videolan.vlc.kaspresso.tv.Remote.Key
@@ -31,8 +32,6 @@ class TvPlaybackTest : TvUITest() {
     private companion object {
         const val VIDEO = "sample_video.mp4"
         const val VIDEO_CARD = "sample_video"
-        const val MAX_ROWS = 12
-        const val MAX_CARDS_IN_ROW = 12
     }
 
     /** The fixture and the service outlive a single test, so both are set up and cleared here. */
@@ -42,6 +41,11 @@ class TvPlaybackTest : TvUITest() {
     }.after {
         PlaybackProbe.reset()
     }.run(steps)
+
+    /** Retried as a whole: the medialibrary may still be scanning, and the row gets the card only after that. */
+    private fun TestContext<Unit>.focusTheVideoCard() = flakySafely(timeoutMs = 60_000) {
+        TvMainScreen.focusCard(this, context.getString(R.string.video), VIDEO_CARD)
+    }
 
     @Test
     @Story("Playback")
@@ -54,7 +58,7 @@ class TvPlaybackTest : TvUITest() {
         step("Wait for the TV home screen") { TvMainScreen.awaitLoaded(this) }
 
         step("Focus the video card and press the centre key") {
-            focusCard(VIDEO_CARD)
+            focusTheVideoCard()
             device.screenshots.take("tv_video_card_focused")
             Remote.pressOnly(this, Key.CENTER)
         }
@@ -76,7 +80,7 @@ class TvPlaybackTest : TvUITest() {
         step("Wait for the TV home screen") { TvMainScreen.awaitLoaded(this) }
 
         step("Start the sample video from the Video row") {
-            focusCard(VIDEO_CARD)
+            focusTheVideoCard()
             Remote.pressOnly(this, Key.CENTER)
             awaitTrackPlaying(VIDEO, fromMs = 500, timeoutMs = 60_000)
         }
@@ -95,21 +99,5 @@ class TvPlaybackTest : TvUITest() {
             }
             device.screenshots.take("tv_video_resumed")
         }
-    }
-
-    /**
-     * Moves the focus onto the card whose label contains [text]. The walk is bounded: a card that is on
-     * screen but cannot be reached with the remote is a defect, not a reason to loop.
-     */
-    private fun TestContext<Unit>.focusCard(text: String) {
-        TvMainScreen.awaitCard(this, text, timeoutMs = 60_000)
-        repeat(MAX_ROWS) {
-            repeat(MAX_CARDS_IN_ROW) {
-                if (Remote.awaitFocusLabel(this).contains(text, ignoreCase = true)) return
-                Remote.press(this, Key.RIGHT)
-            }
-            Remote.press(this, Key.DOWN)
-        }
-        throw AssertionError("\"$text\" is on screen but the remote never managed to focus it")
     }
 }

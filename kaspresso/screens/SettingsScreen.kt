@@ -33,13 +33,14 @@ object SettingsScreen : KScreen<SettingsScreen>() {
      * Scrolls to the row with this title and returns it. Clickable, because a category header can carry the very
      * same text ("Video" and "Subtitles Background" are both a header and a row below it), and a header is not.
      */
-    fun row(@StringRes title: Int): PreferenceRow = preferencesList.childWith {
-        isClickable()
-        withDescendant {
-            withId(android.R.id.title)
-            withText(title)
-        }
-    }
+    fun row(@StringRes title: Int, checks: PreferenceRow.() -> Unit = {}): PreferenceRow =
+        preferencesList.childWith<PreferenceRow> {
+            isClickable()
+            withDescendant {
+                withId(android.R.id.title)
+                withText(title)
+            }
+        }.apply(checks)
 
     fun assertTitle(@StringRes title: Int) = toolbar.hasDescendant { withText(title) }
 

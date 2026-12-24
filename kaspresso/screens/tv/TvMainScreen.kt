@@ -2,16 +2,16 @@ package org.videolan.vlc.kaspresso.screens.tv
 
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
-import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.kaspersky.kaspresso.testcases.core.testcontext.BaseTestContext
+import org.videolan.vlc.kaspresso.tv.Remote
 
 /**
  * Page Object of the TV home screen (`MainTvActivity`, a leanback `BrowseSupportFragment`).
  *
  * The ids come from two places: `tv_main.xml` of the television module (`tv_container`, `browse_fragment`,
  * `tv_main_progress`) and the leanback library's own `lb_browse_fragment.xml` (`browse_headers_dock`,
- * `browse_container_dock`, `title_orb`). All of them are addressed under the application's package, because
+ * `browse_container_dock`). All of them are addressed under the application's package, because
  * that is how the resources of a library end up in the merged resource table and how UiAutomator reports
  * them (`org.videolan.vlc.debug:id/browse_container_dock`).
  *
@@ -23,14 +23,17 @@ object TvMainScreen {
 
     private const val PKG = "org.videolan.vlc.debug"
 
+    /** `MainTvFragment` builds ten rows at most. */
+    private const val MAX_ROWS = 12
+
+    /** Enough to cross a row of the home screen in either direction. */
+    private const val MAX_CARDS_IN_ROW = 12
+
     /** Rows of cards (Video, Audio, Browsing, Other...): the part the remote walks through. */
     val rowsDock: BySelector = By.res(PKG, "browse_container_dock")
 
     /** The header column on the left; `MainTvFragment` sets `headersState = HEADERS_ENABLED`. */
     private val headersDock: BySelector = By.res(PKG, "browse_headers_dock")
-
-    /** The search orb, present only when the device has Play Services (`MainTvFragment.onViewCreated`). */
-    private val searchOrb: BySelector = By.res(PKG, "title_orb")
 
     private val progress: BySelector = By.res(PKG, "tv_main_progress")
 
@@ -50,18 +53,31 @@ object TvMainScreen {
         }
     }
 
-    /** True when this build shows the search orb at all (no Play Services on a plain TV image, no orb). */
-    fun hasSearchOrb(test: BaseTestContext): Boolean = test.device.uiDevice.hasObject(searchOrb)
-
-    /** The card or header carrying [text], or null when it is not on screen. */
-    fun card(test: BaseTestContext, text: String): UiObject2? =
-        test.device.uiDevice.findObject(By.textContains(text))
-
-    /** Waits for the card or header carrying [text] and returns it. */
-    fun awaitCard(test: BaseTestContext, text: String, timeoutMs: Long = 10_000): UiObject2 =
-        test.flakySafely(timeoutMs = timeoutMs) {
-            card(test, text) ?: throw AssertionError("no card or header with \"$text\" on the TV home screen")
+    /**
+     * Walks to a card the way a viewer does: left into the header column, down to [header], right into its row, right
+     * along the cards. Returns the label that is focused in the end.
+     *
+     * Through the headers and not row by row, because that is where the focus starts, and because a row further
+     * down is not laid out yet: looking for its card on the screen first finds nothing. The walk is bounded, so a
+     * card the remote cannot reach fails the test instead of looping; on a television that is a defect of its own.
+     */
+    fun focusCard(test: BaseTestContext, header: String, card: String): String {
+        repeat(MAX_CARDS_IN_ROW) {
+            if (!headersAreFocused(test)) Remote.press(test, Remote.Key.LEFT)
         }
+        if (!headersAreFocused(test)) throw AssertionError("Left never brought the focus to the headers")
+
+        val headers = mutableListOf(Remote.awaitFocusLabel(test))
+        while (headers.last() != header && headers.size < MAX_ROWS) headers += Remote.press(test, Remote.Key.DOWN)
+        if (headers.last() != header) throw AssertionError("no \"$header\" among the headers: ${headers.distinct()}")
+
+        val cards = mutableListOf(Remote.press(test, Remote.Key.RIGHT))
+        while (!cards.last().contains(card) && cards.size < MAX_CARDS_IN_ROW) cards += Remote.press(test, Remote.Key.RIGHT)
+        if (!cards.last().contains(card)) {
+            throw AssertionError("the remote never reached \"$card\" in the row \"$header\": ${cards.distinct()}")
+        }
+        return cards.last()
+    }
 
     /** True while the headers column holds the focus (the remote went left out of the rows). */
     fun headersAreFocused(test: BaseTestContext): Boolean {
