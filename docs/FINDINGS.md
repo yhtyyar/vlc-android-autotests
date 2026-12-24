@@ -20,6 +20,13 @@ pitfalls I hit. Each item was confirmed from a UI dump, a stack trace or logcat,
   auto-hides after `videoHudDelay` seconds; the video test sets it to `-1` (never hide) to avoid races.
 - **Several `audio_list` RecyclerViews at once.** The Artists/Albums/Songs/Genres pages of the audio tab
   are kept alive by the ViewPager, so `R.id.audio_list` is ambiguous unless narrowed with `isDisplayed()`.
+- **The first video after an install can start 20 s late: libvlc builds its font cache first.** In run 51561618718
+  `rewindSeeksBackByJumpDelay`, the first video test of the run, failed after 20 s with `playing=false, timeMs=0`,
+  before any seek. The libvlc thread that opens the video logged `Building font databases.` and stayed silent for
+  20.05 s; Fontconfig cache files appeared at the end of that gap, and the codec opened within 0.2 s after it. In the
+  next video tests of the same run the same step took under 0.03 s. Why it took that long on this emulator is not
+  established, and I have not measured it on a phone. `PlayVideo` now waits up to 60 s for the start; the
+  limits of the other checks are unchanged.
 - **Streams entry.** In the More tab the click listener is attached to the `TitleListView`'s inner
   `action_button`, not to the view itself; clicking the view is a silent no-op.
 - **The Directories tab root is `MainBrowserFragment`** (Favorites / Local / Network rows), not

@@ -22,7 +22,8 @@ class PlayVideo(private val name: String) : Scenario() {
             // "New external storage detected" can modally absorb the click meant for the grid.
             dismissTransientDialogsIfPresent()
             MainScreen.openVideo(name)
-            awaitPlayback("the video is playing", 20_000) { it.playing && it.timeMs > 0 }
+            // The first video after an install waits for libvlc to build its font cache: 20 s in run 51561618718.
+            awaitPlayback("the video is playing", 60_000) { it.playing && it.timeMs > 0 }
         }
     }
 }

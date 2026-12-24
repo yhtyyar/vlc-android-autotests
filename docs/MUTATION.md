@@ -70,5 +70,28 @@ pass, and a weakness the suite had until this run.
   so a dead Next cannot hide the Previous check; TC-004.5 now has two tracks and checks that Previous stays on the
   second one.
 
-These changes are not yet confirmed by a run. A repeated mutation run on the new commit should show
-`nextSwitchesToNextTrack` killed, and TC-004.4 and TC-004.5 killed at the Previous click instead of in the setup.
+These changes are confirmed by the run below.
+
+## Result of run 51547592820
+
+Run [51547592820](https://github.com/yhtyyar/vlc-android-autotests/actions/runs/51547592820) on commit `b376370`, after
+the tests moved to Kaspresso's own waits: **12 passed, 9 failed** out of 21, exactly the expected set. No test survived
+unexpectedly. (The suite has 21 tests since then: the 5 `AwaitSelfTest` self-tests went away with the helper they tested.)
+
+| Test | Failed at |
+|---|---|
+| TC-003.2 `VideoPlaybackTest.pauseAndResume` | play/pause offers Play |
+| TC-003.3 `VideoPlaybackTest.forwardSeeksByJumpDelay` | position 10 s past 60 s |
+| TC-003.4 `VideoPlaybackTest.rewindSeeksBackByJumpDelay` | position 10 s before 60 s |
+| TC-004.2 `AudioPlaybackTest.pauseStopsPlaybackAndPlayResumes` | play/pause offers Play |
+| TC-004.3 `AudioPlaybackTest.nextSwitchesToNextTrack` | the second track plays |
+| TC-004.4 `AudioPlaybackTest.previousSwitchesToPreviousTrack` | the service moved back to the first track |
+| TC-004.5 `AudioPlaybackTest.previousAfterFiveSecondsRestartsTrack` | the track restarted |
+| TC-004.6 `AudioPlaybackTest.shuffleTogglesOnAndOff` | the button shows Shuffle On |
+| TC-004.8 `AudioPlaybackTest.repeatCyclesThroughAllModes` | the button shows Repeat all |
+
+TC-004.3, the false pass of the previous run, now fails, and TC-004.4 and TC-004.5 fail at the Previous click instead of
+in the setup.
+
+After this run Next and Previous are tapped through Kautomator instead of Kakao (`6fc18f8`). The assertions did not
+change, but the mutation run was not repeated on that commit.
