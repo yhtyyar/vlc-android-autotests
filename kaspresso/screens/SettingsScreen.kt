@@ -1,28 +1,47 @@
 package org.videolan.vlc.kaspresso.screens
 
+import android.view.View
+import androidx.annotation.StringRes
 import com.kaspersky.kaspresso.screens.KScreen
+import io.github.kakaocup.kakao.check.KCheckBox
 import io.github.kakaocup.kakao.common.views.KView
+import io.github.kakaocup.kakao.recycler.KRecyclerItem
 import io.github.kakaocup.kakao.recycler.KRecyclerView
+import io.github.kakaocup.kakao.text.KTextView
+import org.hamcrest.Matcher
 import org.videolan.vlc.R
 import org.videolan.vlc.kaspresso.matchers.cannotScrollVertically
 
 /**
- * Page Object для экрана настроек (PreferencesActivity / PreferencesFragment).
+ * Page Object для экрана настроек (PreferencesActivity и её вложенных экранов).
  *
- * Settings — это RecyclerView с элементами Preference в виде строк.
- * Каждый элемент имеет заголовок и подзаголовок.
- * Взаимодействие по ключам предпочтений (см. проектные PreferenceMatchers).
+ * Settings — это RecyclerView, строка которого — Preference. Строка ищется по заголовку, который видит
+ * пользователь, а не по ключу: ключ есть только у объекта Preference, на экране его нет.
  */
 object SettingsScreen : KScreen<SettingsScreen>() {
     override val layoutId: Int? = null
     override val viewClass: Class<*>? = null
 
     val preferencesList = KRecyclerView(
-        builder = { withId(R.id.recycler_view) },
-        itemTypeBuilder = {}
+        builder = { withId(R.id.recycler_view); isDisplayed() },
+        itemTypeBuilder = { itemType(::PreferenceRow) }
     )
 
     val toolbar = KView { withId(R.id.main_toolbar) }
+
+    /**
+     * Scrolls to the row with this title and returns it. Clickable, because a category header can carry the very
+     * same text ("Video" and "Subtitles Background" are both a header and a row below it), and a header is not.
+     */
+    fun row(@StringRes title: Int): PreferenceRow = preferencesList.childWith {
+        isClickable()
+        withDescendant {
+            withId(android.R.id.title)
+            withText(title)
+        }
+    }
+
+    fun assertTitle(@StringRes title: Int) = toolbar.hasDescendant { withText(title) }
 
     fun assertListEndIsShown() = assertListCannotScroll(1)
 
@@ -35,4 +54,12 @@ object SettingsScreen : KScreen<SettingsScreen>() {
     private fun assertListCannotScroll(direction: Int) = preferencesList.matches {
         withMatcher(cannotScrollVertically(direction))
     }
+}
+
+class PreferenceRow(parent: Matcher<View>) : KRecyclerItem<PreferenceRow>(parent) {
+    val title = KTextView(parent) { withId(android.R.id.title) }
+    val summary = KTextView(parent) { withId(android.R.id.summary) }
+    val checkBox = KCheckBox(parent) { withId(android.R.id.checkbox) }
+
+    fun assertChecked(expected: Boolean) = if (expected) checkBox.isChecked() else checkBox.isNotChecked()
 }

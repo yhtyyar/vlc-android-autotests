@@ -1,5 +1,6 @@
 package org.videolan.vlc.kaspresso
 
+import android.app.Activity
 import android.os.Build
 import android.os.PowerManager
 import androidx.test.core.app.ApplicationProvider
@@ -22,6 +23,7 @@ import org.videolan.tools.KEY_SHOW_WHATS_NEW
 import org.videolan.tools.Settings
 import org.videolan.tools.putSingle
 import org.videolan.vlc.gui.MainActivity
+import org.videolan.vlc.kaspresso.utils.AppSettingsSnapshot
 import org.videolan.vlc.kaspresso.utils.MainLooperWatchdog
 import org.videolan.vlc.util.TestCoroutineContextProvider
 
@@ -96,18 +98,24 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
      */
     @get:Rule(order = 1)
     val appPreconditions = object : ExternalResource() {
+        private lateinit var settings: AppSettingsSnapshot
+
         override fun before() {
             Settings.getInstance(context).putSingle(KEY_SHOW_UPDATE, false)
             Settings.getInstance(context).putSingle(KEY_SHOW_WHATS_NEW, false)
+            settings = AppSettingsSnapshot.take(context)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 device.uiDevice.executeShellCommand("appops set --uid $VLC_PACKAGE MANAGE_EXTERNAL_STORAGE allow")
             }
         }
+
+        /** The activity is closed by now (its rule is the inner one), so nothing on screen reacts to the restore. */
+        override fun after() = settings.restore(context)
     }
 
-    /** Activity Rule — для совместимости с экранами. */
+    /** The screen a test starts from. Override it to open another activity directly. */
     @get:Rule(order = 2)
-    open val activityRule = ActivityScenarioRule(MainActivity::class.java)
+    open val activityRule: ActivityScenarioRule<out Activity> = ActivityScenarioRule(MainActivity::class.java)
 
     /** ======== Common properties ======== */
 
