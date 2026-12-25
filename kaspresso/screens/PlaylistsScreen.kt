@@ -10,13 +10,13 @@ object PlaylistsScreen : KScreen<PlaylistsScreen>() {
     override val viewClass: Class<*>? = null
 
     /**
-     * The Audio tab uses the same layout for its lists, so the id alone does not name this one: what does is the fast
-     * scroller next to it, which only `playlists_fragment.xml` has.
+     * The Audio tab uses the same layout for its lists, so the id alone does not name this one: what does is the frame
+     * around it, which gets the id `playlist_list` only in `playlists_fragment.xml`.
      */
     val list = KRecyclerView(
         builder = {
             withId(R.id.audio_list)
-            isDescendantOfA { withChild { withId(R.id.songs_fast_scroller_playlist) } }
+            isDescendantOfA { withId(R.id.playlist_list) }
         },
         itemTypeBuilder = {}
     )
