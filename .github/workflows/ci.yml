@@ -46,6 +46,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg
           scripts/apply.sh
 
+      # Every Espresso test of VLC is accounted for; a new one, after moving to another VLC revision, fails the run.
+      - name: The migration table matches the Espresso tests of VLC
+        run: python3 scripts/migration_check.py upstream/application/app/src/androidTest/java/org/videolan/vlc/gui
+
       # Known findings are in the baseline; a new one, after moving to another VLC revision, fails the run.
       - name: Check the translations of VLC
         run: |
