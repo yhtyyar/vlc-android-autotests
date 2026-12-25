@@ -42,6 +42,9 @@ object SettingsScreen : KScreen<SettingsScreen>() {
 
     fun assertTitle(@StringRes title: Int) = toolbar.hasDescendant { withText(title) }
 
+    /** For a test of the language: the text itself, not the resource the view would look up in its own language. */
+    fun assertTitle(title: String) = toolbar.hasDescendant { withText(title) }
+
     fun assertListEndIsShown() = assertListCannotScroll(1)
 
     fun assertListStartIsShown() = assertListCannotScroll(-1)

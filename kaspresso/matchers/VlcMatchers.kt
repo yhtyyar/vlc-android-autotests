@@ -1,7 +1,9 @@
 package org.videolan.vlc.kaspresso.matchers
 
 import android.view.View
+import android.widget.TextView
 import androidx.annotation.IdRes
+import androidx.core.graphics.ColorUtils
 import androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
@@ -66,6 +68,27 @@ fun hasTickState(state: Int): Matcher<View> = object : TypeSafeMatcher<View>(Vie
         description.appendText("a ThreeStatesCheckbox in the state $state")
     }
 }
+
+/** Matches a text drawn in a light colour, which is what a dark theme comes down to on the screen. */
+fun hasLightText(): Matcher<View> = textViewWith("a text in a light colour") {
+    ColorUtils.calculateLuminance(it.currentTextColor or OPAQUE) > 0.5
+}
+
+/** Matches a text that is shown whole, without "…" in place of what did not fit. */
+fun isNotCutOff(): Matcher<View> = textViewWith("a text without an ellipsis") { view ->
+    view.layout?.let { layout -> (0 until layout.lineCount).all { layout.getEllipsisCount(it) == 0 } } ?: false
+}
+
+private const val OPAQUE = 0xFF000000.toInt()
+
+private fun textViewWith(what: String, check: (TextView) -> Boolean): Matcher<View> =
+    object : TypeSafeMatcher<View>(View::class.java) {
+        override fun matchesSafely(view: View): Boolean = view is TextView && check(view)
+
+        override fun describeTo(description: Description) {
+            description.appendText(what)
+        }
+    }
 
 /**
  * Matches a view that cannot be scrolled any further in [direction], as in [View.canScrollVertically]:

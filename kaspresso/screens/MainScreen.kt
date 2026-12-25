@@ -1,5 +1,7 @@
 package org.videolan.vlc.kaspresso.screens
 
+import android.widget.TextView
+import androidx.annotation.IdRes
 import com.kaspersky.kaspresso.screens.KScreen
 import io.github.kakaocup.kakao.common.views.KView
 import io.github.kakaocup.kakao.edit.KEditText
@@ -20,6 +22,28 @@ object MainScreen : KScreen<MainScreen>() {
     val directoriesTab = KView { withMatcher(isNavigationTab(R.id.nav_directories)) }
     val playlistsTab = KView { withMatcher(isNavigationTab(R.id.nav_playlists)) }
     val moreTab = KView { withMatcher(isNavigationTab(R.id.nav_more)) }
+
+    /** The tabs in their order, each with the string that is its title. */
+    val tabs = mapOf(
+        R.id.nav_video to R.string.video,
+        R.id.nav_audio to R.string.audio,
+        R.id.nav_directories to R.string.browse,
+        R.id.nav_playlists to R.string.playlists,
+        R.id.nav_more to R.string.more,
+    )
+
+    /** The title of a tab. The bar has two views for it, for the chosen tab and for the others, and shows one. */
+    fun tabTitle(@IdRes tab: Int) = KTextView {
+        isAssignableFrom(TextView::class.java)
+        isDescendantOfA { withMatcher(isNavigationTab(tab)) }
+        isDisplayed()
+    }
+
+    fun assertTabsFollowEachOther(rightToLeft: Boolean) = tabs.keys.zipWithNext { tab, next ->
+        val view = KView { withMatcher(isNavigationTab(tab)) }
+        if (rightToLeft) view.isCompletelyRightOf { withMatcher(isNavigationTab(next)) }
+        else view.isCompletelyLeftOf { withMatcher(isNavigationTab(next)) }
+    }
 
     val toolbar = KView { withId(R.id.main_toolbar) }
     val searchButton = KView { withId(R.id.ml_menu_filter) }

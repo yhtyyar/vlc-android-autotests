@@ -4,6 +4,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 import com.kaspersky.kaspresso.testcases.core.testcontext.BaseTestContext
 import java.util.regex.Pattern
+import org.videolan.resources.AppContextProvider
 import org.videolan.vlc.R
 import org.videolan.vlc.kaspresso.KaspressoUITest.Companion.VLC_PACKAGE
 import org.videolan.vlc.kaspresso.screens.MainScreen
@@ -48,14 +49,14 @@ fun BaseTestContext.openAppFromLauncher() {
 
 /**
  * Closes the questions VLC can ask over the main screen: its onboarding ("Skip"), the nightly "Auto update" and "New
- * external storage detected" ("No"). The texts come from the resources and ignore the case, because the theme shows
- * buttons in capitals and the app can run in another language.
+ * external storage detected" ("No"). The texts are taken in the language the app runs in and ignore the case, because
+ * the theme shows buttons in capitals.
  *
  * A dialog can appear a moment after the screen is ready: wait [appearsWithinMs] for each, none in time means none.
  */
 fun BaseTestContext.dismissTransientDialogsIfPresent(appearsWithinMs: Long = 1_500) {
     val decline = listOf(R.string.skip, R.string.no, R.string.ml_external_storage_decline)
-        .joinToString("|") { Pattern.quote(device.targetContext.getString(it)) }
+        .joinToString("|") { Pattern.quote(AppContextProvider.appContext.getString(it)) }
     val button = By.pkg(VLC_PACKAGE).clazz("android.widget.Button").enabled(true)
         .text(Pattern.compile(decline, Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE))
     repeat(5) {

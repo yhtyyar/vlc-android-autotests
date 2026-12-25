@@ -58,6 +58,11 @@ fun BaseTestContext.releaseRotation() {
     if (AdbServerSupport.declared) device.exploit.setAutoRotationEnabled(true) else device.uiDevice.unfreezeRotation()
 }
 
+/** The dark theme of the system (Android 10 and later). Off on the emulator image. */
+fun BaseTestContext.setSystemDarkTheme(on: Boolean) {
+    device.uiDevice.executeShellCommand("cmd uimode night ${if (on) "yes" else "no"}")
+}
+
 /** The "Display over other apps" permission. Not given on a fresh install. */
 fun BaseTestContext.setDrawingOverApps(allowed: Boolean) {
     val mode = if (allowed) "allow" else "default"

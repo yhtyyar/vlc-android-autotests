@@ -37,7 +37,7 @@ class AppSettingsSnapshot private constructor(private val values: Map<String, An
     companion object {
         /** Changed by the tests, but not in [SettingsSection]: set directly, or covered by a test of their own. */
         private val OTHER_KEYS = listOf(
-            "playback_history", "video_resume_playback", "audio_resume_playback", "app_theme", "set_locale",
+            "playback_history", "video_resume_playback", "audio_resume_playback", "app_theme", "set_locale", "tv_ui",
             "enable_seek_buttons", "video_hud_timeout",
             "browser_show_only_multimedia", "browser_show_hidden_files", "BrowserModel", "BrowserModel_desc",
             "PlaylistsProvider", "PlaylistsProvider_desc",
@@ -49,7 +49,10 @@ class AppSettingsSnapshot private constructor(private val values: Map<String, An
         }
 
         /** Back to a fresh install for the settings of [section]: every value is the default of the app again. */
-        fun reset(context: Context, section: SettingsSection) =
-            Settings.getInstance(context).edit(commit = true) { section.keys.forEach { remove(it) } }
+        fun reset(context: Context, section: SettingsSection) = reset(context, *section.keys.toTypedArray())
+
+        /** The same for single settings. A key has to be in this snapshot, or the change outlives the test. */
+        fun reset(context: Context, vararg keys: String) =
+            Settings.getInstance(context).edit(commit = true) { keys.forEach { remove(it) } }
     }
 }
