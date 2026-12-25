@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.test.platform.app.InstrumentationRegistry
@@ -49,55 +50,76 @@ object EndlessRedraw {
         activity.window.decorView.invalidate()
     }
 
+    /** One second of a screen: how many times it was drawn, and what stood on the lower half of it at the end. */
+    data class Second(val frames: Int, val shown: String)
+
     /**
      * How many times the screen in front was drawn in the quietest of [SECONDS] seconds: 0 for a screen that comes to rest.
      * The quietest one, because a list that is still loading its pictures is drawn for a reason.
      */
     fun framesInTheQuietestSecond(): Int {
-        val main = Handler(Looper.getMainLooper())
-        val perSecond = LinkedBlockingQueue<Int>()
-        lateinit var window: View
-        var frames = 0
-        val onDraw = ViewTreeObserver.OnDrawListener { frames++ }
-        val everySecond = object : Runnable {
-            override fun run() {
-                perSecond += frames
-                frames = 0
-                main.postDelayed(this, 1_000)
-            }
-        }
-        onMainThread { activity ->
-            window = activity.window.decorView
+        val counter = Counter(SECONDS)
+        onMainThread { counter.start(it) }
+        return counter.seconds().minOf { it.frames }
+    }
+
+    /**
+     * Counts from the moment the next screen is in front. To be called before that screen is opened: ActivityScenario
+     * returns from launch() only when the main thread is idle, so what kept it busy is over by then (run 51853378029).
+     */
+    fun watchTheNextScreen(seconds: Int): Counter = Counter(seconds).also { counter ->
+        counter.onOpened = ActivityLifecycleCallback { activity, stage ->
+            if (stage == Stage.RESUMED) counter.start(activity)
+        }.also { monitor.addLifecycleCallback(it) }
+    }
+
+    class Counter(private val seconds: Int) {
+        /** The monitor keeps only a weak reference to its callbacks. */
+        internal var onOpened: ActivityLifecycleCallback? = null
+
+        private val main = Handler(Looper.getMainLooper())
+        private val counted = LinkedBlockingQueue<Second>()
+        private var frames = 0
+        private var started = false
+
+        /** On the main thread. */
+        internal fun start(activity: Activity) {
+            if (started) return
+            started = true
+            val window = activity.window.decorView
+            val onDraw = ViewTreeObserver.OnDrawListener { frames++ }
             window.viewTreeObserver.addOnDrawListener(onDraw)
-            main.postDelayed(everySecond, 1_000)
+            main.postDelayed(object : Runnable {
+                private var left = seconds
+
+                override fun run() {
+                    counted += Second(frames, lowerHalfOf(activity))
+                    frames = 0
+                    if (--left > 0) main.postDelayed(this, 1_000) else window.viewTreeObserver.removeOnDrawListener(onDraw)
+                }
+            }, 1_000)
         }
-        try {
-            return (1..SECONDS).minOf {
-                checkNotNull(perSecond.poll(STUCK_AFTER_S, TimeUnit.SECONDS)) { "the main thread did not answer in $STUCK_AFTER_S s" }
+
+        /** Waits for the rest of the seconds. */
+        fun seconds(): List<Second> = try {
+            List(seconds) {
+                checkNotNull(counted.poll(STUCK_AFTER_S, TimeUnit.SECONDS)) { "the main thread did not answer in $STUCK_AFTER_S s" }
             }
         } finally {
-            main.post {
-                main.removeCallbacks(everySecond)
-                window.viewTreeObserver.removeOnDrawListener(onDraw)
+            onOpened?.let { monitor.removeLifecycleCallback(it) }
+        }
+    }
+
+    /** The parts of the main screen that the round button has to make room for, and the button itself. */
+    private fun lowerHalfOf(activity: Activity): String {
+        val screen = activity.findViewById<ViewGroup>(R.id.coordinator) ?: return "no coordinator"
+        return (0 until screen.childCount).map { screen.getChildAt(it) }
+            .filter { it.isShown && it.height > 0 && it.top > screen.height / 2 }
+            .joinToString { view ->
+                val name = if (view.id == View.NO_ID) view.javaClass.simpleName else activity.resources.getResourceEntryName(view.id)
+                "$name ${view.top}..${view.bottom}"
             }
-        }
     }
-
-    /** Where the button is and what it is tied to: the part of the screen the two rules argue about. */
-    fun describeTheButton(): String {
-        var text = "no button"
-        onMainThread { activity ->
-            val button = activity.findViewById<View>(R.id.fab) ?: return@onMainThread
-            val place = button.layoutParams as? CoordinatorLayout.LayoutParams ?: return@onMainThread
-            text = "button ${boundsOf(button)} tied to " + listOf(place.anchorId, R.id.navigation, R.id.audio_player_container)
-                .mapNotNull { activity.findViewById<View>(it) }
-                .joinToString { "${activity.resources.getResourceEntryName(it.id)} ${boundsOf(it)}" }
-        }
-        return text
-    }
-
-    private fun boundsOf(view: View) =
-        "${view.top}..${view.bottom} ${if (view.visibility == View.VISIBLE) "visible" else "not visible"}"
 
     private fun keepClearOfTheBar(activity: Activity, on: Boolean) {
         val place = activity.findViewById<View>(R.id.fab)?.layoutParams as? CoordinatorLayout.LayoutParams ?: return

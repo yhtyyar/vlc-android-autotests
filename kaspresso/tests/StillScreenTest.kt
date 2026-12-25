@@ -20,6 +20,12 @@ import org.videolan.vlc.kaspresso.utils.knownDefect
 @Feature("Resources")
 class StillScreenTest : KaspressoUITest() {
 
+    private companion object {
+        const val SECONDS = 75
+        const val SETTLES_IN_S = 10
+        const val QUIET_S = 20
+    }
+
     @Test
     @Story("Drawing")
     @Severity(SeverityLevel.NORMAL)
@@ -28,17 +34,18 @@ class StillScreenTest : KaspressoUITest() {
         TestMediaProvider.ensureAudio(this)
         PlaybackProbe.reset()
     }.run {
+        lateinit var opened: EndlessRedraw.Counter
         scenario(PlayAudioTrack("sample_audio.mp3"))
         step("Stop the player and open VLC again, as it is shipped") {
             PlaybackProbe.reset()
             EndlessRedraw.stopPreventing()
+            opened = EndlessRedraw.watchTheNextScreen(SECONDS)
             reopenStartActivity()
         }
-        var frames = 0
-        var button = ""
+        lateinit var seconds: List<EndlessRedraw.Second>
         step("Count the frames while nothing happens") {
-            frames = EndlessRedraw.framesInTheQuietestSecond()
-            button = EndlessRedraw.describeTheButton()
+            seconds = opened.seconds()
+            seconds.forEachIndexed { i, second -> testLogger.i("second ${i + 1}: ${second.frames} frames, ${second.shown}") }
         }
         step("Without the rule that lifts the round button off the bottom bar the screen comes to rest") {
             EndlessRedraw.switch(on = false)
@@ -46,7 +53,8 @@ class StillScreenTest : KaspressoUITest() {
         }
         step("As VLC ships it, the screen comes to rest too") {
             knownDefect("The main screen is redrawn without end") {
-                assertEquals("frames in the quietest second, $button", 0, frames)
+                val settled = seconds.drop(SETTLES_IN_S)
+                assertEquals("frames in the quietest second, ${settled.first().shown}", 0, settled.take(QUIET_S).minOf { it.frames })
             }
         }
     }
