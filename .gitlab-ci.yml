@@ -24,8 +24,8 @@ variables:
     description: "API level of the emulator image (google_apis, x86_64). The suite is verified on 30."
   SUITE:
     value: "regression"
-    options: ["regression", "smoke"]
-    description: "regression: every phone test. smoke: the tests annotated with @Smoke. Only the emulator stage honours it."
+    options: ["regression", "smoke", "perf", "upstream"]
+    description: "regression: every phone test, in three parallel jobs. smoke: the tests annotated with @Smoke. perf: what VLC costs (@Perf). upstream: the Espresso tests of VLC itself. Only the emulator stage honours it."
   TEST_CLASS:
     value: ""
     description: "Debugging: run only these classes (fully qualified, comma separated). Overrides SUITE."
@@ -91,6 +91,7 @@ lint:tests:
   script:
     - scripts/lint_tests.sh
     - python3 -m unittest discover -s scripts/tests
+    - python3 scripts/test_catalog.py --check
 
 compile:android-test:
   extends: .toolchain
@@ -102,6 +103,9 @@ compile:android-test:
     # MUTANT is cleared for the gate jobs: a mutation pipeline must not compile a deliberately broken app
     # here. Setting it on the command line beats the pipeline variable, which the "Run pipeline" form sets.
     - MUTANT="" scripts/apply.sh
+    # Every Espresso test of VLC is accounted for, and the translations have no finding that is not in the baseline.
+    - python3 scripts/migration_check.py upstream/application/app/src/androidTest/java/org/videolan/vlc/gui
+    - python3 scripts/l10n_check.py upstream/application/resources/src/main/res upstream/medialibrary/res --baseline scripts/l10n_baseline.json --strict
     - echo "sdk.dir=$ANDROID_SDK_ROOT" > upstream/local.properties
     - gradle -p upstream :application:app:compileDebugAndroidTestKotlin --console=plain
 
@@ -137,6 +141,8 @@ package:apks:
     # scripts/ci_emulator_tests.sh appends its Markdown table to $GITHUB_STEP_SUMMARY, which is a job page
     # on GitHub and nothing here. Pointing it at a file keeps the table in the artifacts.
     GITHUB_STEP_SUMMARY: "$CI_PROJECT_DIR/ci-artifacts/summary.md"
+    # The tests that need the host: a phone call, a lost network, a live stream (scripts/ci_emulator_tests.sh).
+    ADB_SERVER: "true"
   before_script:
     - !reference [.toolchain, before_script]
     # Called a second time, this time with the X, GL and audio libraries the emulator binary links
@@ -173,10 +179,17 @@ package:apks:
       - runner_system_failure
       - stuck_or_timeout_failure
 
-emulator:suite:
+emulator:regression:
   extends: .emulator
+  # One emulator needs over an hour for all of it, so the parts run next to each other, as on GitHub (PART in
+  # scripts/ci_emulator_tests.sh).
+  parallel:
+    matrix:
+      - PART: [core, browser, lists-and-settings]
   rules:
-    # About 25 minutes of emulator per run, so not on every commit:
+    - if: $SUITE != "regression" || $TEST_CLASS != ""  # emulator:selection runs those
+      when: never
+    # Up to half an hour of emulator per part, so not on every commit:
     - if: $CI_PIPELINE_SOURCE == "schedule"            # nightly, configured in CI/CD > Schedules
     - if: $CI_PIPELINE_SOURCE == "web"                 # "Run pipeline", API_LEVEL and MUTANT in the form
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH      # on the default branch: a button, and it blocks
@@ -184,6 +197,12 @@ emulator:suite:
       allow_failure: false
     - when: manual                                     # on a branch or an MR: an optional button
       allow_failure: true
+
+# Everything that fits in one job: the smoke and the perf set, the Espresso tests of VLC, single classes.
+emulator:selection:
+  extends: .emulator
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "web" && ($SUITE != "regression" || $TEST_CLASS != "")
 
 emulator:mutation:
   extends: .emulator

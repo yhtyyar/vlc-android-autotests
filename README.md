@@ -26,8 +26,8 @@ is copied here.
   as the reason, and fails once VLC is fixed (`utils/KnownDefect.kt`). Nothing is ignored.
 - **Does not trust a green run.** A run is red when the app crashed or stopped responding while the tests passed,
   and when no test ran (`scripts/run_report.py`, [`docs/REPORT.md`](docs/REPORT.md)).
-- **Tests the tests.** A mutation run builds VLC with player controls that do nothing and shows which tests notice
-  ([`docs/MUTATION.md`](docs/MUTATION.md)).
+- **Tests the tests.** A mutation run builds VLC with something broken on purpose (player controls, files, playlists and
+  settings, a memory leak) and shows which tests notice ([`docs/MUTATION.md`](docs/MUTATION.md)).
 
 ## Test cases
 
@@ -89,7 +89,7 @@ Kaspresso is Espresso underneath, so the question is what it adds. Every row is 
 | What bare Espresso does | What the suite does instead |
 |---|---|
 | `Thread.sleep` around anything asynchronous, because there is no idling resource for the playback service | `flakySafely` retries the assertion until the service reports the state (`utils/PlaybackProbe.kt`), `continuously` checks that a paused track *stays* put. CI fails the build on a sleep (`scripts/lint_tests.sh`) |
-| `onView(allOf(withId(...), isDescendantOfA(...)))` repeated in every test | The view is named once as a Page Object (`screens/`) and used through Kakao. Only four matchers are hand-written, and they are the ones Kakao has no word for (`matchers/VlcMatchers.kt`) |
+| `onView(allOf(withId(...), isDescendantOfA(...)))` repeated in every test | The view is named once as a Page Object (`screens/`) and used through Kakao. The hand-written matchers, seven of them, are the ones Kakao has no word for (`matchers/VlcMatchers.kt`) |
 | A tap on Next that the loaded emulator turns into a long press, because Espresso waits for an idle main thread between touch down and touch up | The same two buttons are driven through Kautomator (UiAutomator), which does not wait for idle. This is a real VLC behaviour, written up as [issue #4](https://github.com/yhtyyar/vlc-android-autotests/issues/4) |
 | No way to stage a lost network, an incoming call or a rotation from inside the test process | `device.network`, `device.phone` and `device.exploit` do it from the host through Kaspresso's ADB server (TC-010, TC-011, TC-012). This is the part of a media player that breaks in the field and that bare Espresso cannot reach at all |
 | A failure is a stack trace: "no view matches" — of a screen nobody can see any more | Every step is named (`step("...")`), screenshotted, and on failure the view hierarchy is dumped next to the screenshot (`KaspressoConfig.kt`), so a wrong matcher is told apart from a screen that is genuinely wrong |
@@ -105,7 +105,7 @@ kaspresso/             copied into org.videolan.vlc.kaspresso of the upstream ap
   screens/             Page Objects (Kakao KScreen), screens/tv for the leanback home screen
   utils/               playback probe, fixtures, launcher, known defects, ADB server support
   tv/                  the base class of the TV tests and the remote control
-  suites/Smoke.kt      the annotation of the smoke set
+  suites/              the annotations of the smoke and the perf set
 patches/               the build patch for VLC (Kaspresso, Allure) and the mutants
 scripts/               apply.sh, the CI runners, the run report, the checks of tests and translations
 scripts/tests/         unit tests of those scripts
@@ -140,7 +140,7 @@ both with `ADB_SERVER=true`. The pinned commit of VLC is `cfee6d308b77`.
 | Workflow | When | What it does |
 |---|---|---|
 | **CI** (`ci.yml`) | every pull request, push to `main` | static rules of the tests, unit tests of the scripts, the test catalog against the sources, the translations of VLC, compile |
-| **Emulator** (`emulator.yml`) | push to `main` that touches tests or scripts, manually | the phone regression on an API 30 emulator in three parallel parts; manually also the smoke set, single classes or a mutation run |
+| **Emulator** (`emulator.yml`) | push to `main` that touches tests or scripts, manually | the phone regression on an API 30 emulator in three parallel parts; manually also the smoke set, the perf set, the Espresso tests of VLC, single classes or a mutation run |
 | **Emulator (Android TV)** (`emulator-tv.yml`) | manually | the TV suite on a leanback emulator |
 
 Every run leaves a report in the job summary (results, time, crashes and ANRs from logcat) and, as artifacts for
@@ -157,11 +157,13 @@ runner and no Jenkins for this project ([`docs/CI.md`](docs/CI.md)).
 
 ## Findings in VLC
 
-Six defects of VLC found while writing the suite are written up as bug reports in
-[Issues](https://github.com/yhtyyar/vlc-android-autotests/issues?q=is%3Aissue+label%3Aupstream): steps, expected
-and actual result, the artifact that shows it, severity. They are filed here and not upstream because they were
-reproduced on an emulator only. The rest is in [`docs/FINDINGS.md`](docs/FINDINGS.md), and what the check of the
-74 translations found is in [`docs/LOCALIZATION.md`](docs/LOCALIZATION.md).
+- Six are written up as bug reports in
+  [Issues](https://github.com/yhtyyar/vlc-android-autotests/issues?q=is%3Aissue+label%3Aupstream): steps, expected and
+  actual result, the artifact that shows it, severity. They are filed here and not upstream because they were reproduced
+  on an emulator only.
+- Eleven more, most of them watched by a test, are in [`docs/FINDINGS.md`](docs/FINDINGS.md), with the place in the code
+  of VLC that causes each.
+- What the check of the 74 translations found is in [`docs/LOCALIZATION.md`](docs/LOCALIZATION.md).
 
 ## Known limitations
 

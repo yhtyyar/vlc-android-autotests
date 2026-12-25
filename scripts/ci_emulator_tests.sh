@@ -42,7 +42,7 @@ case "$SUITE" in
         # One emulator needs over an hour for all of it, so CI runs the parts next to each other (emulator.yml).
         # "core" is everything that is not named here: a new package of tests cannot be left out of the regression.
         case "${PART:-all}" in
-            all) ;;
+            all) LIMIT=120m ;;
             core) FILTER=("$ARG.package=$PKG" "$ARG.notPackage=$PKG.tests.tv,$PKG.tests.browser,$PKG.tests.playlists,$PKG.tests.settings") ;;
             browser) FILTER=("$ARG.package=$PKG.tests.browser") ;;
             lists-and-settings) FILTER=("$ARG.package=$PKG.tests.playlists,$PKG.tests.settings") ;;

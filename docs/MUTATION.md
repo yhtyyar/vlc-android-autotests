@@ -1,8 +1,8 @@
-# Mutation run: do the player tests fail when the controls do nothing?
+# Mutation runs: do the tests fail when the app is broken?
 
 A test that checks a control must fail when the control is broken. To see whether the suite does that, the app under
-test is built with a deliberate defect (a *mutant*) and the whole suite runs against it. A test that stays green
-(a *survivor*) is either expected (it does not touch the broken code) or a weak spot.
+test is built with a deliberate defect (a *mutant*) and the tests of that part of the app run against it. A test that stays
+green (a *survivor*) is either expected (it does not touch the broken code) or a weak spot.
 
 ## The mutant `noop-controls`
 
@@ -96,3 +96,57 @@ in the setup.
 After this run Next and Previous were moved from Kakao to Kautomator taps (`6fc18f8`), so the mutation run was repeated.
 Run [51569164363](https://github.com/yhtyyar/vlc-android-autotests/actions/runs/51569164363) on commit `c9bb3f7`:
 **12 passed, 9 failed**, the same nine tests at the same checks as in the table above.
+
+## The mutant `noop-files`
+
+For the tests of the Browse tab. `patches/mutants/noop-files.patch` keeps every screen working and takes the effect away:
+a favorite is not written, a file is reported as deleted and stays, the search does not filter, the file picker returns
+nothing, the tick of a media folder is ignored, the chosen order is not applied, pulling the list down reads nothing.
+
+Run [51844919533](https://github.com/yhtyyar/vlc-android-autotests/actions/runs/51844919533) on commit `b03ff67`, five classes of `tests.browser`. Killed (7):
+
+| Test | Failed at |
+|---|---|
+| TC-017.1 `MediaFoldersTest.theTickOfTheInternalStorage` | the library still has the tracks |
+| TC-018.3 `FolderContentTest.filteringTheFolder` | 6 rows instead of 2 |
+| TC-018.7 `FileActionsTest.deletingOneFile` | the file is still on the storage |
+| TC-018.8 `FileActionsTest.deletingSeveralFiles` | both files are still on the storage |
+| TC-019.1 `FavoritesTest.theStarOfAnOpenFolder` | the star does not offer "Remove from favorites" |
+| TC-019.2 `FavoritesTest.theMenusOfAFolderAndOfAStorage` | no favorite in the list |
+| TC-021.1 `FilePickerTest.pickingAFile` | the picker returns "canceled" |
+
+TC-018.11 failed too, but it failed without the mutant as well (a defect of VLC, FINDINGS 11), so it proves nothing here.
+
+**Survived unexpectedly (1): TC-018.2 `FolderContentTest.sortingByFileName`.** The mutant was wrong, not the test: it
+emptied `BrowserModel.sort()`, and an open folder is sorted in `BaseBrowserFragment.onDisplaySettingChanged()`. The mutant
+now empties that branch, and the pull gesture for the new TC-018.13. Run [51854497291](https://github.com/yhtyyar/vlc-android-autotests/actions/runs/51854497291) on commit `af95551`,
+`FolderContentTest` only: TC-018.2, TC-018.3 and TC-018.13 failed, each at the check of the rows.
+
+Not touched by the mutant, so green: TC-017.2, TC-018.1, TC-018.4, TC-018.5, TC-018.6, TC-018.12, TC-021.2.
+
+## The mutant `noop-lists-and-settings`
+
+For playlists and settings: a playlist is not saved or renamed, a dragged track is not moved, Play on a playlist does
+nothing, and every setting looks changed on the screen but is not saved (`isPersistent = false`).
+
+Runs [51844923372](https://github.com/yhtyyar/vlc-android-autotests/actions/runs/51844923372) and [51844927581](https://github.com/yhtyyar/vlc-android-autotests/actions/runs/51844927581) on commit `b03ff67`. Killed (24):
+
+| Tests | Failed at |
+|---|---|
+| TC-013.1 … TC-013.7 `SettingsTogglesTest` | none of the 37 switches is saved |
+| TC-014.1 … TC-014.7 `SettingsChoicesTest` | none of the 12 choices is saved |
+| TC-015.2, TC-015.3 `SettingsDependenciesTest` | the history switch; the rows that a switch should reveal |
+| TC-016.1, TC-016.2 `AppearanceSettingsTest` | the theme and the language are not kept |
+| TC-020.2, TC-020.5 `PlaylistsTest` | the dialog stays open; the old name is still there |
+| TC-020.8, TC-020.9 `PlaylistTracksTest` | nothing plays; the track is back in its old place |
+| TC-023.1, TC-023.2 `PlayerControlSettingsTest` | none of the 19 settings is saved |
+
+Not touched by the mutant, so green: TC-015.1, TC-020.1, TC-020.3, TC-020.4, TC-020.6, TC-020.7. TC-020.10 is skipped, a
+defect of VLC.
+
+## The mutant `leak-per-video`
+
+For TC-026.5 of the perf suite: `VideoPlayerActivity` keeps 8 MB each time it is opened, twice the limit of the test.
+
+Run [51856242928](https://github.com/yhtyyar/vlc-android-autotests/actions/runs/51856242928) on commit `febe155`, TC-026.5 only: it failed, as it should, with "8709 KB more after each video".
+The Java heap went from 31 to 103 MB over the ten videos, 8 MB a time; the native heap stayed where it was.

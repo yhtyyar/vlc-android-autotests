@@ -27,8 +27,8 @@ pipeline {
         )
         choice(
             name: 'SUITE',
-            choices: ['regression', 'smoke'],
-            description: 'regression: every phone test (what the nightly build runs). smoke: the tests annotated with @Smoke.'
+            choices: ['regression', 'smoke', 'perf', 'upstream'],
+            description: 'regression: every phone test (what the nightly build runs). smoke: the tests annotated with @Smoke. perf: what VLC costs (@Perf). upstream: the Espresso tests of VLC itself.'
         )
         string(
             name: 'TEST_CLASS',
@@ -43,12 +43,12 @@ pipeline {
         booleanParam(
             name: 'RUN_EMULATOR',
             defaultValue: false,
-            description: 'Run the suite on an emulator (about 25 minutes on top of the build). The nightly timer switches it on by itself, so a commit build only compiles and packages.'
+            description: 'Run the suite on an emulator (over an hour for the whole regression, on top of the build). The nightly timer switches it on by itself, so a commit build only compiles and packages.'
         )
     }
 
     options {
-        timeout(time: 2, unit: 'HOURS')
+        timeout(time: 4, unit: 'HOURS')
         timestamps()
         buildDiscarder(logRotator(numToKeepStr: '30', artifactNumToKeepStr: '10'))
         // One workspace, one Gradle cache, one emulator per node: two builds at once would fight over all three.
@@ -72,6 +72,8 @@ pipeline {
         MUTANT = "${params.MUTANT}"
         SUITE = "${params.SUITE}"
         TEST_CLASS = "${params.TEST_CLASS}"
+        // The tests that need the host: a phone call, a lost network, a live stream (scripts/ci_emulator_tests.sh).
+        ADB_SERVER = 'true'
         EMULATOR_OPTIONS = '-no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -camera-front none'
         // The Gradle cache is the node's ~/.gradle; disableConcurrentBuilds above keeps two builds out of it.
         GRADLE_OPTS = '-Dorg.gradle.daemon=false'
@@ -97,6 +99,7 @@ pipeline {
             steps {
                 sh 'scripts/lint_tests.sh'
                 sh 'python3 -m unittest discover -s scripts/tests'
+                sh 'python3 scripts/test_catalog.py --check'
             }
         }
 
@@ -115,6 +118,9 @@ pipeline {
                 retry(2) {
                     sh 'scripts/apply.sh'
                 }
+                // Every Espresso test of VLC is accounted for, and the translations have no finding that is not in the baseline.
+                sh 'python3 scripts/migration_check.py upstream/application/app/src/androidTest/java/org/videolan/vlc/gui'
+                sh 'python3 scripts/l10n_check.py upstream/application/resources/src/main/res upstream/medialibrary/res --baseline scripts/l10n_baseline.json --strict'
                 sh 'echo "sdk.dir=$ANDROID_SDK_ROOT" > upstream/local.properties'
             }
         }
@@ -148,7 +154,8 @@ pipeline {
                     triggeredBy 'TimerTrigger'
                 }
             }
-            options { timeout(time: 75, unit: 'MINUTES') }
+            // One node, one emulator: the whole regression in one go, where GitHub and GitLab run three parts side by side.
+            options { timeout(time: 150, unit: 'MINUTES') }
             steps {
                 // Booting is the part that flakes, not the suite: an emulator that does not come up is
                 // worth one more try, a red test never is.
