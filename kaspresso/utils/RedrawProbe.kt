@@ -7,12 +7,18 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.inspector.WindowInspector
+import android.widget.ProgressBar
+import java.util.WeakHashMap
 
 /**
- * Answers "which view keeps the screen drawing": for [FRAMES] frames it notes the views that asked for a new layout
- * and the views marked for redraw, and reports how many of the frames each of them was in.
+ * Answers "which view keeps the screen drawing": for [FRAMES] frames it notes the views that asked for a new layout,
+ * the views marked for redraw and the views that moved, and reports how many of the frames each of them was in.
  *
- * Only the deepest views are counted: a request marks every parent up to the window. To be used on the main thread.
+ * Of the first two only the deepest views are counted: a request marks every parent up to the window. A view that is
+ * moved, scaled or faded is not marked itself, only its parents are, which is why the moves are counted separately. Views
+ * that are not shown are left out of the redraws: nothing draws them, so their mark never goes away (run 51792532524
+ * blamed the hidden progress bar of the media scan in 59 frames of 60). To be used on the main thread.
+ *
  * Reads flags and changes nothing, but it does ask for the frames it counts, so an idle screen is reported as frames
  * in which no view asked for anything.
  */
@@ -20,6 +26,8 @@ class RedrawProbe(private val report: (List<String>) -> Unit) {
 
     private val layouts = mutableMapOf<String, Int>()
     private val redraws = mutableMapOf<String, Int>()
+    private val moves = mutableMapOf<String, Int>()
+    private val places = WeakHashMap<View, List<Float>>()
     private val observed = mutableListOf<Pair<View, ViewTreeObserver.OnPreDrawListener>>()
     private var frames = 0
 
@@ -27,7 +35,11 @@ class RedrawProbe(private val report: (List<String>) -> Unit) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return report(listOf("needs Android 10"))
         WindowInspector.getGlobalWindowViews().forEach { window ->
             // After the layout and before the drawing: what is dirty now is what this frame is drawn for.
-            val listener = ViewTreeObserver.OnPreDrawListener { true.also { count(window, redraws) { it.isDirty } } }
+            val listener = ViewTreeObserver.OnPreDrawListener {
+                count(window, redraws) { it.isDirty && it.isShown }
+                countMoves(window)
+                true
+            }
             window.viewTreeObserver.addOnPreDrawListener(listener)
             observed += window to listener
         }
@@ -42,7 +54,21 @@ class RedrawProbe(private val report: (List<String>) -> Unit) {
 
     private fun finish() {
         observed.forEach { (window, listener) -> window.viewTreeObserver.removeOnPreDrawListener(listener) }
-        report(lines("asked for a layout", layouts) + lines("redrawn", redraws))
+        val spinning = observed.flatMap { (window, _) -> tree(window) }
+            .filter { it is ProgressBar && it.isIndeterminate && it.visibility == View.VISIBLE }
+            .map { "endless progress bar: ${describe(it)}" }
+        report(lines("asked for a layout", layouts) + lines("redrawn", redraws) + lines("moved", moves) + spinning)
+    }
+
+    private fun tree(view: View): List<View> =
+        listOf(view) + ((view as? ViewGroup)?.let { group -> (0 until group.childCount).flatMap { tree(group.getChildAt(it)) } }.orEmpty())
+
+    private fun countMoves(window: View) = tree(window).forEach { view ->
+        val place = with(view) {
+            listOf(left.toFloat(), top.toFloat(), translationX, translationY, scaleX, scaleY, rotation, alpha, scrollX.toFloat(), scrollY.toFloat())
+        }
+        val before = places.put(view, place)
+        if (before != null && before != place) moves.merge(describe(view), 1, Int::plus)
     }
 
     private fun lines(what: String, counts: Map<String, Int>) =
