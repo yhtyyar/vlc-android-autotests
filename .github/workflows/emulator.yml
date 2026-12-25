@@ -14,9 +14,9 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "regression: every phone test. smoke: the tests annotated with @Smoke."
+        description: "regression: every phone test. smoke: the tests annotated with @Smoke. upstream: the Espresso tests of VLC itself, for comparison."
         type: choice
-        options: [ regression, smoke ]
+        options: [ regression, smoke, upstream ]
         default: regression
       test_class:
         description: "Debugging: run only these classes (fully qualified, comma separated, class#method works). Overrides suite."

@@ -39,6 +39,15 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg
           scripts/apply.sh
 
+      # Known findings are in the baseline; a new one, after moving to another VLC revision, fails the run.
+      - name: Check the translations of VLC
+        run: |
+          rc=0
+          python3 scripts/l10n_check.py upstream/application/resources/src/main/res upstream/medialibrary/res \
+            --baseline scripts/l10n_baseline.json --strict --markdown l10n.md || rc=$?
+          { echo "<details><summary>Translations</summary>"; echo; cat l10n.md; echo; echo "</details>"; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+
       - name: Compile
         working-directory: upstream
         run: |

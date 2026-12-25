@@ -5,6 +5,7 @@
 #
 # Usage: scripts/ci_emulator_tests.sh
 # Input: SUITE=regression (default, every phone test) or smoke (tests annotated with @Smoke),
+#        or upstream (the Espresso tests of VLC itself, the baseline of docs/MIGRATION.md),
 #        ADB_SERVER=true to run the tests that are driven from the host as well (a phone call, losing the network): starts
 #        Kaspresso's adbserver-desktop.jar and a live stream (scripts/live_stream.py). Without it they are skipped.
 #        TEST_CLASS=<class>[,<class>...] to run only these classes, fully qualified, instead of the suite filter.
@@ -39,8 +40,12 @@ case "$SUITE" in
         LIMIT=20m
         FILTER+=("$ARG.annotation=$SMOKE")
         ;;
+    upstream)
+        LIMIT=60m
+        FILTER=("$ARG.package=org.videolan.vlc.gui")
+        ;;
     *)
-        echo "::error::unknown SUITE '$SUITE': use smoke or regression" >&2
+        echo "::error::unknown SUITE '$SUITE': use smoke, regression or upstream" >&2
         exit 2
         ;;
 esac
