@@ -168,7 +168,7 @@ differs from the sources. Do not edit it by hand.
 
 | ID | Test | Priority | Smoke | What is checked |
 |---|---|---|---|---|
-| TC-025.1 | `StillScreenTest.listOfTracksComesToRest` | Normal |  | The list of tracks is not drawn again and again while nothing changes on it |
+| TC-025.1 | `StillScreenTest.screenComesToRestAfterThePlayer` | Normal |  | Opened again after the player was stopped, VLC does not draw its screen while nothing changes on it |
 
 ## Android TV
 

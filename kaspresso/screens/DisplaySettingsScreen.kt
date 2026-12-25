@@ -22,7 +22,8 @@ object DisplaySettingsScreen : KScreen<DisplaySettingsScreen>() {
     /** Picks how the Video tab groups its videos. The sheet closes by itself, because the orders to sort by change as well. */
     fun groupVideos(@StringRes how: Int) {
         videoGrouping.click()
-        KView { withText(how) }.click()
+        // The list drops down from the sheet, and Espresso only looks for the popups of the activity by itself.
+        KView { withText(how) }.also { it.inRoot { isPlatformPopup() } }.click()
     }
 
     fun assertVideosAreGrouped(@StringRes how: Int) = videoGrouping.hasDescendant { withText(how) }

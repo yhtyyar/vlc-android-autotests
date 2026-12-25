@@ -83,6 +83,22 @@ object EndlessRedraw {
         }
     }
 
+    /** Where the button is and what it is tied to: the part of the screen the two rules argue about. */
+    fun describeTheButton(): String {
+        var text = "no button"
+        onMainThread { activity ->
+            val button = activity.findViewById<View>(R.id.fab) ?: return@onMainThread
+            val place = button.layoutParams as? CoordinatorLayout.LayoutParams ?: return@onMainThread
+            text = "button ${boundsOf(button)} tied to " + listOf(place.anchorId, R.id.navigation, R.id.audio_player_container)
+                .mapNotNull { activity.findViewById<View>(it) }
+                .joinToString { "${activity.resources.getResourceEntryName(it.id)} ${boundsOf(it)}" }
+        }
+        return text
+    }
+
+    private fun boundsOf(view: View) =
+        "${view.top}..${view.bottom} ${if (view.visibility == View.VISIBLE) "visible" else "not visible"}"
+
     private fun keepClearOfTheBar(activity: Activity, on: Boolean) {
         val place = activity.findViewById<View>(R.id.fab)?.layoutParams as? CoordinatorLayout.LayoutParams ?: return
         place.dodgeInsetEdges = if (on) Gravity.BOTTOM else Gravity.NO_GRAVITY
