@@ -37,6 +37,8 @@ data class Choice(
  *
  * Not listed: numbers and texts (cache, delays, sleep timer), the lists of languages, the parental control and the remote
  * access, "Auto update" (KaspressoUITest keeps it off) and the replay gain mode, which is disabled by default.
+ * Nor the rows PreferenceVisibilityManager hides on a phone with API 30: "Video playlist mode" and "Audio playlist mode"
+ * are shown on TV only, "Lower VLC volume on notifications" and "Keep screen on in popup" up to Android 7.1 only.
  */
 enum class SettingsSection(@StringRes val row: Int?, val toggles: List<Toggle>, val choices: List<Choice>) {
 
@@ -70,10 +72,8 @@ enum class SettingsSection(@StringRes val row: Int?, val toggles: List<Toggle>, 
             Toggle("incognito_mode", R.string.incognito_mode, default = false),
             Toggle("persistent_incognito", R.string.persistent_incognito_mode, default = true),
             Toggle("media_seen", R.string.media_seen, default = true),
-            Toggle("playlist_mode_video", R.string.force_play_all_title, default = false),
             Toggle("show_video_thumbnails", R.string.show_video_thumbnails, default = true),
             Toggle("audio_resume_card", R.string.audio_resume_card_title, default = true),
-            Toggle("playlist_mode_audio", R.string.force_play_all_audio_title, default = false),
             Toggle("lockscreen_cover", R.string.lockscreen_cover_title, default = true),
             Toggle("show_seek_in_compact_notification", R.string.show_seek_in_compact_notif_title, default = false),
         ),
@@ -134,7 +134,6 @@ enum class SettingsSection(@StringRes val row: Int?, val toggles: List<Toggle>, 
             Toggle("ignore_headset_media_button_presses", R.string.ignore_headset_media_button_presses, default = false),
             Toggle("audio-replay-gain-enable", R.string.replaygain_enable, default = false),
             Toggle("audio-replay-gain-peak-protection", R.string.replaygain_peak_protection, default = true),
-            Toggle("audio_ducking", R.string.audio_ducking_title, default = true),
         ),
         choices = listOf(
             Choice(
@@ -178,7 +177,7 @@ enum class SettingsSection(@StringRes val row: Int?, val toggles: List<Toggle>, 
 
     /**
      * "Control settings" in the menu of the video player. There is no way to them from the settings themselves, hence no
-     * [row]. "Keep screen on in popup" is not listed: it is shown up to Android 7.1 only.
+     * [row].
      */
     VIDEO_PLAYER(
         row = null,
