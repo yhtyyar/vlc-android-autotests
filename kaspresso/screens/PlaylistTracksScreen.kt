@@ -1,6 +1,7 @@
 package org.videolan.vlc.kaspresso.screens
 
 import android.view.View
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.espresso.action.CoordinatesProvider
 import androidx.test.espresso.action.GeneralLocation
 import androidx.test.espresso.action.GeneralSwipeAction
@@ -40,13 +41,15 @@ object PlaylistTracksScreen : KScreen<PlaylistTracksScreen>() {
         tracks.childAt<PlaylistTrackRow>(position) { handle.act { drag } }
     }
 
-    /** A little further than the middle of the last row: a row gives way when the dragged one covers half of it. */
+    /** A little past the last of the [rows]: a row gives way when the dragged one goes below its lower edge. */
     private fun dragOver(rows: Int) = GeneralSwipeAction(
         Swipe.SLOW,
         GeneralLocation.CENTER,
         CoordinatesProvider { handle ->
             val (x, y) = GeneralLocation.CENTER.calculateCoordinates(handle)
-            floatArrayOf(x, y + (rows + 0.3f) * (handle.parent as View).height)
+            // The whole row, with its paddings: the child of the list the handle is in.
+            val row = generateSequence(handle) { it.parent as? View }.first { it.parent is RecyclerView }
+            floatArrayOf(x, y + (rows + 0.3f) * row.height)
         },
         Press.FINGER
     )

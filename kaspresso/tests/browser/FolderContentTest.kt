@@ -23,6 +23,7 @@ import org.videolan.vlc.kaspresso.utils.BrowserFixture.TRACK_10
 import org.videolan.vlc.kaspresso.utils.BrowserFixture.TRACK_2
 import org.videolan.vlc.kaspresso.utils.BrowserFixture.UNKNOWN_FILE
 import org.videolan.vlc.kaspresso.utils.BrowserFixture.VIDEO
+import org.videolan.vlc.kaspresso.utils.knownDefect
 
 /**
  * TC-018.1 … TC-018.4: what a folder shows. From `FileBrowserFragmentUITest` of VLC, on a folder of a known shape
@@ -124,7 +125,7 @@ class FolderContentTest : KaspressoUITest() {
     @Severity(SeverityLevel.NORMAL)
     @Description(
         "TC-018.4: \"Show only multimedia files\" and \"Show hidden files\" change the list at once, both ways, " +
-            "and still apply when the folder is opened again"
+            "and still apply when the browser is opened anew"
     )
     fun hiddenAndUnknownFilesFollowTheDisplaySettings() = folderTest(showHidden = true).run {
         scenario(OpenBrowserFolder())
@@ -153,9 +154,9 @@ class FolderContentTest : KaspressoUITest() {
             FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_2, TRACK_10, VIDEO)
         }
 
-        step("Leave the folder and open it again: the text file is still not listed") {
-            FileBrowserScreen.pressBack()
-            FileBrowserScreen.row(BrowserFixture.ROOT).click()
+        step("Open the browser anew") { reopenStartActivity() }
+        scenario(OpenBrowserFolder())
+        step("Neither the text file nor the hidden one is listed") {
             FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_2, TRACK_10, VIDEO)
         }
 
@@ -167,6 +168,33 @@ class FolderContentTest : KaspressoUITest() {
                 pressBack()
             }
             FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_2, TRACK_10, VIDEO, UNKNOWN_FILE)
+        }
+    }
+
+    @Test
+    @Story("Display settings")
+    @Severity(SeverityLevel.NORMAL)
+    @Description("TC-018.9: A file hidden by the display settings stays hidden after going one folder up and back")
+    fun hiddenFilesStayHiddenAfterGoingUpAndBack() = folderTest(showHidden = true).run {
+        scenario(OpenBrowserFolder())
+        scenario(OpenDisplaySettings())
+        step("Hide the hidden files") {
+            DisplaySettingsScreen {
+                hiddenFiles.click()
+                pressBack()
+            }
+            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_2, TRACK_10, VIDEO, UNKNOWN_FILE)
+        }
+        step("Go up and open the folder again") {
+            FileBrowserScreen.pressBack()
+            FileBrowserScreen.row(BrowserFixture.ROOT).click()
+            FileBrowserScreen.row(VIDEO).isDisplayed()
+            device.screenshots.take("browser_hidden_file_after_return")
+        }
+        step("The hidden file is still not listed") {
+            knownDefect("Hidden files come back after going up and into the folder again") {
+                FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_2, TRACK_10, VIDEO, UNKNOWN_FILE)
+            }
         }
     }
 }

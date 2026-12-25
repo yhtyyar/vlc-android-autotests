@@ -27,6 +27,7 @@ import org.videolan.vlc.kaspresso.screens.RenameDialogScreen
 import org.videolan.vlc.kaspresso.utils.BrowserFixture
 import org.videolan.vlc.kaspresso.utils.PlaylistFixture
 import org.videolan.vlc.kaspresso.utils.TestMediaProvider
+import org.videolan.vlc.kaspresso.utils.knownDefect
 
 /**
  * TC-020.1 … TC-020.7: the list of playlists. From `PlaylistFragmentUITest` of VLC. What is different:
@@ -108,6 +109,7 @@ class PlaylistsTest : KaspressoUITest() {
                 save.doesNotExist()
             }
         }
+        step("Leave the folder") { reopenStartActivity() }
         scenario(OpenPlaylists())
         step("The playlist is there with both tracks") {
             PlaylistsScreen {
@@ -199,7 +201,6 @@ class PlaylistsTest : KaspressoUITest() {
         step("Long press selects the playlist") {
             PlaylistsScreen.playlist(ROCK).longClick()
             PlaylistSelectionBar {
-                assertSelected(1)
                 play.isDisplayed()
                 info.isDisplayed()
             }
@@ -207,7 +208,6 @@ class PlaylistsTest : KaspressoUITest() {
         step("A tap adds the other one; information about two is not offered") {
             PlaylistsScreen.playlist(JAZZ).click()
             PlaylistSelectionBar {
-                assertSelected(2)
                 play.isDisplayed()
                 info.doesNotExist()
             }
@@ -216,6 +216,23 @@ class PlaylistsTest : KaspressoUITest() {
             PlaylistsScreen.pressBack()
             PlaylistSelectionBar.assertIsClosed()
             PlaylistsScreen.assertPlaylists(JAZZ, ROCK)
+        }
+    }
+
+    @Test
+    @Story("Selection")
+    @Severity(SeverityLevel.MINOR)
+    @Description("TC-020.10: The bar says how many playlists are selected")
+    fun selectedPlaylistsAreCounted() = playlistsTest(ROCK, JAZZ).run {
+        scenario(OpenPlaylists())
+        step("Select both playlists") {
+            PlaylistsScreen.playlist(ROCK).longClick()
+            PlaylistsScreen.playlist(JAZZ).click()
+            PlaylistSelectionBar.info.doesNotExist()
+            device.screenshots.take("playlists_two_selected")
+        }
+        step("The bar says 2") {
+            knownDefect("Selected playlists are counted as zero") { PlaylistSelectionBar.assertSelected(2) }
         }
     }
 
