@@ -125,6 +125,26 @@ class Results(Case):
         self.assertIn("| Threads | 80 | 90 | 10 |", text)
         self.assertIn("5 s (25%)", text)
 
+    def test_perf_samples_and_cold_starts(self):
+        def window(cpu_ms, pss_kb):
+            return line(json.dumps({"state": "video plays", "wall_ms": 60000, "cpu_ms": cpu_ms, "pss_kb": pss_kb,
+                                    "java_heap_kb": 10240, "native_heap_kb": 20480, "frames": 30}), "PerfSample")
+        cycles = {"cycle_of": "open and close a video", "pss_kb": [102400, 104448], "java_heap_kb": [1024, 1024],
+                  "native_heap_kb": [2048, 2048], "growth_kb": 2048.0}
+        start = "Stopping: x\nStarting: Intent {{ }}\nStatus: ok\nLaunchState: {}\nActivity: a/.MainActivity\nTotalTime: {}\nWaitTime: 9\nComplete\n"
+        (self.out / "cold-start.txt").write_text(
+            start.format("COLD", 900) + start.format("COLD", 700) + start.format("WARM", 100) + start.format("COLD", 800))
+        text = self.run_main(test_run(window(6000, 204800), window(12000, 409600), window(9000, 307200),
+                                      line(json.dumps(cycles), "PerfSample"), line("{broken", "PerfSample")))[2]
+        self.assertIn("median (min–max) of 3: 800 (700–900) ms, until the first frame of a/.MainActivity", text)
+        self.assertIn("1 of 4 starts were not cold", text)
+        self.assertIn("| video plays | 3 × 60 s | 15 (10–20) | 300 (200–400) | 10 (10–10) | 20 (20–20) | 0.5 (0.5–0.5) |", text)
+        self.assertIn("2 times: +2.00 MB of PSS each time", text)
+        self.assertIn("| PSS, MB | 100.0 | 102.0 |", text)
+
+    def test_no_perf_section_in_an_ordinary_run(self):
+        self.assertNotIn("What the app costs", self.run_main(test_run())[2])
+
     def test_mutant_lists_survivors(self):
         _, _, text, _ = self.run_main(test_run(), mutant="noop-controls")
         self.assertTrue(text.startswith("### Mutation run: noop-controls — expected red"), text[:80])

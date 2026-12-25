@@ -20,6 +20,8 @@ is in `run-report.json`. `python3 -m unittest discover -s scripts/tests` tests t
 | suite, API level, product | `device.txt`, written by the CI script |
 | suite step time | `started` / `finished` marks written by the CI script around the Gradle task |
 | resources per test | `TestMetrics: {json}` lines the tests write to logcat |
+| resources per state, memory over cycles | `PerfSample: {json}` lines of the perf suite |
+| cold start | `cold-start.txt`, the output of `am start -S -W` |
 | crashes, ANRs, errors, frames, GC | `logcat.txt` |
 
 A missing source gives `—` or a sentence saying so, never a zero.
@@ -50,6 +52,24 @@ field a test did not write is shown as `—`.
 
 **From the first test to the last** compares PSS, threads and descriptors after the first and the last test. All
 tests run in one process, so growth can be a leak or a cache that fills once. One run cannot tell them apart.
+
+## The perf suite
+
+`SUITE=perf` (GitHub: workflow **Emulator**, input `suite`) runs the tests marked `@Perf` and nothing else; smoke and
+regression leave them out. The report then has a section "What the app costs".
+
+* **Cold start**: `am start -S -W` five times from the host, after the tests, `TotalTime`. A start that Android does not
+  call `COLD` is left out and counted. The library then holds the media the tests have left there.
+* **States** (TC-026.1 … TC-026.4): the app is left alone at rest for three windows of 20 s, or plays for three windows of
+  60 s. Each window gives the CPU time of the process over the time passed, memory at its end and the frames drawn. After
+  each window the test checks that the app is still in that state.
+* **Memory left behind** (TC-026.5): a video is opened and closed twice to fill the caches, then ten more times; memory is
+  read after a garbage collection. The slope of the line through the ten values is the growth per video. It is the only
+  number with a limit (4 MB), because growth means the same on every device; the mutant `leak-per-video` shows that the
+  limit works.
+
+The table has the median and the range. The tests run inside the process of the app, so their own memory and processor
+time are included, and the emulator draws in software: these are numbers for comparing, not the cost on a phone.
 
 ## Logcat
 

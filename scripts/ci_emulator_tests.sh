@@ -5,6 +5,7 @@
 #
 # Usage: scripts/ci_emulator_tests.sh
 # Input: SUITE=regression (default, every phone test) or smoke (tests annotated with @Smoke),
+#        or perf (tests annotated with @Perf: what VLC costs, plus five cold starts; docs/REPORT.md),
 #        or upstream (the Espresso tests of VLC itself, the baseline of docs/MIGRATION.md),
 #        ADB_SERVER=true to run the tests that are driven from the host as well (a phone call, losing the network): starts
 #        Kaspresso's adbserver-desktop.jar and a live stream (scripts/live_stream.py). Without it they are skipped.
@@ -27,6 +28,7 @@ ARG="-Pandroid.testInstrumentationRunnerArguments"
 SUITE="${SUITE:-regression}"
 TEST_CLASS="${TEST_CLASS:-}"
 SMOKE="$PKG.suites.Smoke"
+PERF="$PKG.suites.Perf"
 MEDIA="$UP/application/app/src/androidTest/assets/media"
 STREAM_PORT=8089
 ADB_SERVER_URL="https://raw.githubusercontent.com/KasperskyLab/Kaspresso/1.6.1/artifacts/adbserver-desktop.jar"
@@ -49,18 +51,23 @@ case "$SUITE" in
                 exit 2
                 ;;
         esac
+        FILTER+=("$ARG.notAnnotation=$PERF")
         [[ "${PART:-all}" == all ]] || SUITE="regression, part $PART"
         ;;
     smoke)
         LIMIT=20m
         FILTER+=("$ARG.annotation=$SMOKE")
         ;;
+    perf)
+        LIMIT=40m
+        FILTER+=("$ARG.annotation=$PERF")
+        ;;
     upstream)
         LIMIT=60m
         FILTER=("$ARG.package=org.videolan.vlc.gui")
         ;;
     *)
-        echo "::error::unknown SUITE '$SUITE': use smoke, regression or upstream" >&2
+        echo "::error::unknown SUITE '$SUITE': use smoke, regression, perf or upstream" >&2
         exit 2
         ;;
 esac
@@ -71,10 +78,13 @@ if [[ -n "$TEST_CLASS" ]]; then
     fi
     FILTER=("$ARG.class=$TEST_CLASS")
     SUITE="classes: $TEST_CLASS"
-elif [[ "$SUITE" == smoke ]] && ! grep -rqs "annotation class Smoke" "$ROOT/kaspresso"; then
-    # The runner drops an annotation filter it cannot load and runs everything, so check it here.
-    echo "::error::SUITE=smoke, but there is no 'annotation class Smoke' in kaspresso/" >&2
-    exit 2
+else
+    # The runner drops an annotation filter it cannot load and runs everything, so check both here.
+    for name in Smoke Perf; do
+        grep -rqs "annotation class $name" "$ROOT/kaspresso" && continue
+        echo "::error::there is no 'annotation class $name' in kaspresso/, the suites are selected by it" >&2
+        exit 2
+    done
 fi
 
 rm -rf "$OUT"
@@ -173,6 +183,15 @@ adb shell touch /sdcard/Documents/.nomedia
 
 run_suite main "$LIMIT" "${FILTER[@]}"
 MAIN_RC=$?
+
+# Cold starts are measured from outside: the tests live in the process that has to be started. -S stops the app first,
+# -W waits until the first screen is drawn and prints the time. The pause lets the previous start finish its work.
+if [[ "$SUITE" == perf ]]; then
+    for _ in 1 2 3 4 5; do
+        timeout 60 adb shell am start -S -W -n "$APP/org.videolan.vlc.StartActivity" | tr -d '\r'
+        sleep 10
+    done > "$OUT/cold-start.txt" 2>&1
+fi
 
 # Allure results (screenshots, view dumps and the logcat of every test are attached to them) and the videos.
 "$ROOT/scripts/pull_device_artifacts.sh" "$OUT"

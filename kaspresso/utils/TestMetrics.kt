@@ -1,13 +1,10 @@
 package org.videolan.vlc.kaspresso.utils
 
 import android.app.Instrumentation
-import android.os.Debug
 import android.os.ParcelFileDescriptor
-import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
-import java.io.File
 import org.json.JSONObject
 import org.junit.AssumptionViolatedException
 import org.junit.rules.TestWatcher
@@ -26,7 +23,7 @@ import org.junit.runner.Description
  */
 class TestMetrics : TestWatcher() {
 
-    private lateinit var start: Sample
+    private lateinit var start: ResourceSample
     private var setUpMs: Long? = null
     private var result = "failed"
 
@@ -37,7 +34,7 @@ class TestMetrics : TestWatcher() {
 
     override fun starting(description: Description) {
         shell("dumpsys gfxinfo $packageName reset")
-        start = Sample.take()
+        start = ResourceSample.take()
     }
 
     override fun succeeded(description: Description) {
@@ -49,7 +46,7 @@ class TestMetrics : TestWatcher() {
     }
 
     override fun finished(description: Description) {
-        val end = Sample.take()
+        val end = ResourceSample.take()
         val json = JSONObject()
             .put("test", "${description.testClass?.simpleName}.${description.methodName}")
             .put("result", result)
@@ -68,35 +65,6 @@ class TestMetrics : TestWatcher() {
         Log.i(TAG, json.toString())
     }
 
-    private class Sample(
-        val atMs: Long,
-        val cpuMs: Long,
-        val pssKb: Long,
-        val javaHeapKb: Long,
-        val nativeHeapKb: Long,
-        val threads: Int,
-        val fileDescriptors: Int,
-        val gcCount: Long,
-        val gcTimeMs: Long
-    ) {
-        companion object {
-            fun take(): Sample {
-                val runtime = Runtime.getRuntime()
-                return Sample(
-                    atMs = SystemClock.elapsedRealtime(),
-                    cpuMs = Process.getElapsedCpuTime(),
-                    pssKb = Debug.getPss(),
-                    javaHeapKb = (runtime.totalMemory() - runtime.freeMemory()) / 1024,
-                    nativeHeapKb = Debug.getNativeHeapAllocatedSize() / 1024,
-                    threads = File("/proc/self/task").list()?.size ?: -1,
-                    fileDescriptors = File("/proc/self/fd").list()?.size ?: -1,
-                    gcCount = Debug.getRuntimeStat("art.gc.gc-count").toLongOrNull() ?: 0,
-                    gcTimeMs = Debug.getRuntimeStat("art.gc.gc-time").toLongOrNull() ?: 0
-                )
-            }
-        }
-    }
-
     companion object {
         const val TAG = "TestMetrics"
 
@@ -111,6 +79,9 @@ class TestMetrics : TestWatcher() {
             "frame_p90_ms" to Regex("90th percentile: (\\d+)ms"),
             "frame_p99_ms" to Regex("99th percentile: (\\d+)ms")
         )
+
+        /** Since the test began; 0 when the app has drawn nothing. */
+        fun framesDrawn(): Long = frames(shell("dumpsys gfxinfo $packageName"))["frames"] ?: 0
 
         /** Empty when nothing was drawn: a percentile of no frames is a made-up number (the dump says 4950ms). */
         private fun frames(gfxinfo: String): Map<String, Long> {

@@ -1,0 +1,20 @@
+diff --git a/application/vlc-android/src/org/videolan/vlc/gui/video/VideoPlayerActivity.kt b/application/vlc-android/src/org/videolan/vlc/gui/video/VideoPlayerActivity.kt
+index 79293d8..e6ed39f 100644
+--- a/application/vlc-android/src/org/videolan/vlc/gui/video/VideoPlayerActivity.kt
++++ b/application/vlc-android/src/org/videolan/vlc/gui/video/VideoPlayerActivity.kt
+@@ -530,6 +530,7 @@ open class VideoPlayerActivity : AppCompatActivity(), PlaybackService.Callback,
+     @TargetApi(Build.VERSION_CODES.LOLLIPOP)
+     override fun onCreate(savedInstanceState: Bundle?) {
+         super.onCreate(savedInstanceState)
++        leaked.add(ByteArray(8 * 1024 * 1024) { 1 }) // MUTANT leak-per-video
+ 
+         dialogsDelegate.observeDialogs(this, this)
+         Util.checkCpuCompatibility(this)
+@@ -2571,6 +2572,7 @@ open class VideoPlayerActivity : AppCompatActivity(), PlaybackService.Callback,
+     companion object {
+ 
+         private const val TAG = "VLC/VideoPlayerActivity"
++        private val leaked = ArrayList<ByteArray>() // MUTANT leak-per-video: 8 MB stay behind after every video
+ 
+         private val ACTION_RESULT = "player.result".buildPkgString()
+         private const val EXTRA_POSITION = "extra_position"

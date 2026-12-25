@@ -86,7 +86,12 @@ class ReadTests(unittest.TestCase):
         self.assertFalse(by_id["TC-004.2"]["smoke"])
         self.assertTrue(by_id["TC-101"]["tv"])
         self.assertFalse(by_id["TC-004.1"]["tv"])
-        self.assertEqual((4, 3, 1, 1), test_catalog.counts(self.tests))
+        self.assertEqual("**4 tests**: 3 for the phone, 1 for Android TV. 1 of them are the smoke set.",
+                         test_catalog.totals(self.tests))
+
+    def test_the_perf_suite_is_named_apart(self):
+        tests = [dict(t, perf=t["id"] == "TC-004.2") for t in self.tests]
+        self.assertIn("2 for the phone, 1 for Android TV, 1 that measure resources.", test_catalog.totals(tests))
 
 
 class Errors(unittest.TestCase):

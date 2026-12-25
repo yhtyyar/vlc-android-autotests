@@ -3,7 +3,8 @@
 
 Usage: run_report.py <ci-artifacts dir> [--fail-on crash,anr,empty] [--compare run-report.json] [--threshold 20]
 
-Reads   <dir>/<suite>/junit/**/*.xml, <dir>/<suite>/{exit-code,started,finished}, <dir>/logcat.txt, <dir>/device.txt
+Reads   <dir>/<suite>/junit/**/*.xml, <dir>/<suite>/{exit-code,started,finished}, <dir>/logcat.txt, <dir>/device.txt,
+        <dir>/cold-start.txt (the perf suite)
 Writes  <dir>/report/run-report.md and run-report.json; the Markdown also goes to stdout.
 Exit    0, or 1 when something named in --fail-on happened. --compare only warns.
 What each number means and what it does not prove: docs/REPORT.md.
@@ -14,6 +15,7 @@ import json
 import os
 import pathlib
 import re
+import statistics
 import sys
 import xml.etree.ElementTree as ET
 
@@ -29,7 +31,7 @@ FRAME = re.compile(r"^\s*at ([\w.$<>]+)\(")
 APP_PROCESS = re.compile(re.escape(APP) + r"(?::\w+)?$")
 GC = re.compile(r"GC freed .*?(\d+)(B|KB|MB|GB)/(\d+)(B|KB|MB|GB), paused .*? total ([\d.]+)(us|ms|s)\b")
 # The test framework logs its own retries with stack traces; a failure that matters is in JUnit already.
-TEST_TAGS = {"KASPRESSO", "MainLooperWatchdog", "AllureLifecycle", "TestRunner", "TestMetrics"}
+TEST_TAGS = {"KASPRESSO", "MainLooperWatchdog", "AllureLifecycle", "TestRunner", "TestMetrics", "PerfSample"}
 UNITS_KB = {"B": 1 / 1024, "KB": 1, "MB": 1024, "GB": 1024 * 1024}
 CATEGORIES = [
     ("crash", "Java crash (FATAL EXCEPTION)"),
@@ -120,7 +122,7 @@ def read_logcat(path):
         elif tag == "TestRunner" and msg.startswith("started: "):
             app_pids.add(pid)  # instrumentation runs inside the app process
 
-    log = {"app_pids": sorted(app_pids), "events": [], "metrics": {}, "skips": {}, "run_seconds": None,
+    log = {"app_pids": sorted(app_pids), "events": [], "metrics": {}, "perf": [], "skips": {}, "run_seconds": None,
            "skipped_frames": [], "davey_ms": [], "gc": []}
     blocks = []           # multi-line records: header line followed by its stack
     open_blocks = {}      # (pid, tid, tag) -> block
@@ -173,6 +175,12 @@ def read_logcat(path):
                 log["metrics"][data["test"]] = data
             except (ValueError, KeyError, TypeError):
                 print(f"run_report: unreadable TestMetrics line: {msg[:120]}", file=sys.stderr)
+            continue
+        if tag == "PerfSample":
+            try:
+                log["perf"].append(json.loads(msg))
+            except ValueError:
+                print(f"run_report: unreadable PerfSample line: {msg[:120]}", file=sys.stderr)
             continue
         if tag in TEST_TAGS:
             continue
@@ -288,6 +296,20 @@ def read_device(out, junit_device):
     return info
 
 
+def read_cold_starts(path):
+    """The output of several `am start -S -W`: one dict per start, only the fields the report shows."""
+    if not path.is_file():
+        return []
+    starts = []
+    for name, value in re.findall(r"^\s*(Status|LaunchState|Activity|TotalTime): (.+?)\s*$",
+                                  path.read_text(encoding="utf-8", errors="replace"), re.M):
+        if name == "Status":
+            starts.append({})
+        if starts:
+            starts[-1][name] = int(value) if name == "TotalTime" else value
+    return starts
+
+
 def build(out, sources, allowlist):
     rows, junit_device, suites, suite_wall = read_junit(out)
     logcat = out / "logcat.txt"
@@ -320,6 +342,8 @@ def build(out, sources, allowlist):
         "davey_ms": log["davey_ms"] if log else [],
         "gc": log["gc"] if log else [],
         "metrics_order": list(log["metrics"]) if log else [],
+        "perf": log["perf"] if log else [],
+        "cold_starts": read_cold_starts(out / "cold-start.txt"),
     }
 
 
@@ -403,6 +427,45 @@ def resources(report):
     return out
 
 
+def spread(values, fmt="{:.0f}"):
+    """Median and range: one number says nothing about how much it moves."""
+    if not values:
+        return DASH
+    return f"{fmt.format(statistics.median(values))} ({fmt.format(min(values))}–{fmt.format(max(values))})"
+
+
+def perf_section(report):
+    out = []
+    starts = report["cold_starts"]
+    if starts:
+        cold = [s for s in starts if s.get("Status") == "ok" and s.get("LaunchState") == "COLD" and "TotalTime" in s]
+        out += [f"**Cold start**, median (min–max) of {len(cold)}: {spread([s['TotalTime'] for s in cold])} ms, "
+                f"until the first frame of {', '.join(sorted({s.get('Activity', DASH) for s in cold})) or DASH}.", ""]
+        if len(cold) < len(starts):
+            out += [f"{len(starts) - len(cold)} of {len(starts)} starts were not cold or failed and are left out.", ""]
+    states = {}
+    for sample in report["perf"]:
+        if "state" in sample:
+            states.setdefault(sample["state"], []).append(sample)
+    if states:
+        out += table(["State", "Windows", "CPU, %", "PSS, MB", "Java heap, MB", "Native heap, MB", "Frames per second"], [
+            [state, f"{len(s)} × {statistics.median(w['wall_ms'] for w in s) / 1000:.0f} s",
+             spread([w["cpu_ms"] / w["wall_ms"] * 100 for w in s]),
+             *(spread([w[key] / 1024 for w in s]) for key in ("pss_kb", "java_heap_kb", "native_heap_kb")),
+             spread([w["frames"] / w["wall_ms"] * 1000 for w in s], "{:.1f}")] for state, s in states.items()])
+        out += ["", "Median (min–max) over the windows. CPU: 100% is one core; the test code runs in the same process."]
+    for s in report["perf"]:
+        if "cycle_of" in s:
+            out += ["", f"**{s['cycle_of']}**, {len(s['pss_kb'])} times: {s['growth_kb'] / 1024:+.2f} MB of PSS each time", ""]
+            out += table(["After round", *map(str, range(1, len(s["pss_kb"]) + 1))], [
+                [label, *(mb(v) for v in s[key])] for label, key in
+                (("PSS, MB", "pss_kb"), ("Java heap, MB", "java_heap_kb"), ("Native heap, MB", "native_heap_kb"))])
+    if out:
+        out += ["", "An emulator that draws in software: compare these numbers with each other and with other runs of it, not "
+                "with a phone."]
+    return out
+
+
 def events_section(report):
     if not report["logcat"]:
         return ["No logcat, so crashes, ANRs and errors were **not checked**."]
@@ -481,6 +544,9 @@ def markdown(report, mutant):
         body.append([r["id"], r["test"], seconds(r["seconds"]), share, steps])
     out += table(["ID", "Test", "Time", "Setup", "Steps"], body)
 
+    perf = perf_section(report)
+    if perf:
+        out += ["", "#### What the app costs", ""] + perf
     out += ["", "#### Resources per test", ""] + resources(report)
     out += ["", "#### Logcat", ""] + events_section(report)
     if "warnings" in report:
