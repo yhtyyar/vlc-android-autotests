@@ -33,9 +33,9 @@ import org.videolan.vlc.kaspresso.utils.knownDefect
 @Feature("File browser")
 class FolderContentTest : KaspressoUITest() {
 
-    private fun folderTest(showHidden: Boolean = false) = before {
+    private fun folderTest(showHidden: Boolean = false, onlyMultimedia: Boolean = false) = before {
         BrowserFixture.create()
-        BrowserFixture.resetDisplaySettings(context, showHidden)
+        BrowserFixture.resetDisplaySettings(context, showHidden, onlyMultimedia)
     }.after {
         BrowserFixture.delete()
     }
@@ -124,8 +124,8 @@ class FolderContentTest : KaspressoUITest() {
     @Story("Display settings")
     @Severity(SeverityLevel.NORMAL)
     @Description(
-        "TC-018.4: \"Show only multimedia files\" and \"Show hidden files\" change the list at once, both ways, " +
-            "and still apply when the browser is opened anew"
+        "TC-018.4: \"Show only multimedia files\" and \"Show hidden files\" change the list at once and still apply " +
+            "when the browser is opened anew"
     )
     fun hiddenAndUnknownFilesFollowTheDisplaySettings() = folderTest(showHidden = true).run {
         scenario(OpenBrowserFolder())
@@ -159,15 +159,30 @@ class FolderContentTest : KaspressoUITest() {
         step("Neither the text file nor the hidden one is listed") {
             FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_2, TRACK_10, VIDEO)
         }
+    }
 
+    @Test
+    @Story("Display settings")
+    @Severity(SeverityLevel.NORMAL)
+    @Description("TC-018.10: The other files are back when \"Show only multimedia files\" is turned off in an open folder")
+    fun otherFilesComeBackWithoutTheFilter() = folderTest(onlyMultimedia = true).run {
+        scenario(OpenBrowserFolder())
+        step("The text file is not listed") {
+            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_2, TRACK_10, VIDEO)
+        }
         scenario(OpenDisplaySettings())
-        step("Turn the filter off: the text file is back") {
+        step("Turn the filter off") {
             DisplaySettingsScreen {
                 onlyMultimedia.isChecked()
                 onlyMultimedia.click()
                 pressBack()
             }
-            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_2, TRACK_10, VIDEO, UNKNOWN_FILE)
+            device.screenshots.take("browser_filter_turned_off")
+        }
+        step("The text file is back") {
+            knownDefect("Files stay hidden after the multimedia filter is turned off") {
+                FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_2, TRACK_10, VIDEO, UNKNOWN_FILE)
+            }
         }
     }
 

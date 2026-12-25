@@ -61,10 +61,10 @@ object BrowserFixture {
         check(!root.exists()) { "Cannot delete $root" }
     }
 
-    /** Which files the browser lists and in what order: the defaults of a fresh install, but for [showHidden]. */
-    fun resetDisplaySettings(context: Context, showHidden: Boolean) {
+    /** Which files the browser lists and in what order: the defaults of a fresh install, but for the two filters. */
+    fun resetDisplaySettings(context: Context, showHidden: Boolean, onlyMultimedia: Boolean = false) {
         Settings.getInstance(context).edit(commit = true) {
-            remove("browser_show_only_multimedia")
+            putBoolean("browser_show_only_multimedia", onlyMultimedia)
             putBoolean("browser_show_hidden_files", showHidden)
             remove("BrowserModel")
             remove("BrowserModel_desc")

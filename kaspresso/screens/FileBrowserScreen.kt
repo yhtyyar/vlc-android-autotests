@@ -40,6 +40,9 @@ object FileBrowserScreen : KScreen<FileBrowserScreen>() {
      * The scroll is a step of its own, so that Kaspresso repeats it while the folder is being read. `childWith` scrolls
      * too, but once and without a word when the row is not there yet, and then a tap waits in vain for a row that is
      * below the edge of the list (the file picker is a small window, run 51753735999).
+     *
+     * It takes a finished matcher: Kakao wraps a builder in one that counts the views it has seen, and a repeated
+     * attempt starts with the count of the failed one and never matches (run 51783851817).
      */
     fun row(name: String, checks: BrowserRow.() -> Unit = {}): BrowserRow {
         val isTheRow: ViewBuilder.() -> Unit = {
@@ -48,7 +51,7 @@ object FileBrowserScreen : KScreen<FileBrowserScreen>() {
                 withText(name)
             }
         }
-        fileList.scrollTo(isTheRow)
+        fileList.scrollTo(ViewBuilder().apply(isTheRow).getViewMatcher())
         return fileList.childWith<BrowserRow>(isTheRow).apply(checks)
     }
 
