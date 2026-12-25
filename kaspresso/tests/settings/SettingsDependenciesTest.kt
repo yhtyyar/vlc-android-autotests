@@ -1,7 +1,7 @@
 package org.videolan.vlc.kaspresso.tests.settings
 
+import android.app.Activity
 import androidx.annotation.StringRes
-import androidx.test.ext.junit.rules.ActivityScenarioRule
 import io.qameta.allure.kotlin.Description
 import io.qameta.allure.kotlin.Epic
 import io.qameta.allure.kotlin.Feature
@@ -25,18 +25,17 @@ import org.videolan.vlc.kaspresso.utils.AppSettingsSnapshot
  * know about the confirmation the app shows now.
  */
 @Epic("VLC Android")
-@Feature("Настройки")
+@Feature("Settings")
 class SettingsDependenciesTest : KaspressoUITest() {
 
-    override val activityRule = ActivityScenarioRule(PreferencesActivity::class.java)
+    override val startActivity: Class<out Activity>? = PreferencesActivity::class.java
 
     @Test
-    @Story("Зависимые настройки трансляции")
+    @Story("Settings that depend on casting")
     @Severity(SeverityLevel.NORMAL)
-    @Description("TC-015.1: Выключенная трансляция делает недоступными все настройки, которые без неё не имеют смысла")
-    fun castingOffDisablesItsSettings() = before {
+    @Description("TC-015.1: Casting off disables every setting that makes no sense without it")
+    fun castingOffDisablesItsSettings() = prepare {
         AppSettingsSnapshot.reset(context, SettingsSection.CASTING)
-    }.after {
     }.run {
         val dependants = listOf(
             R.string.casting_audio_only, R.string.casting_passthrough_title, R.string.casting_conversion_quality_title
@@ -54,9 +53,9 @@ class SettingsDependenciesTest : KaspressoUITest() {
     }
 
     @Test
-    @Story("Отключение истории с подтверждением")
+    @Story("Switching the history off")
     @Severity(SeverityLevel.CRITICAL)
-    @Description("TC-015.2: История выключается только после подтверждения; отмена ничего не меняет")
+    @Description("TC-015.2: The history goes off only after a confirmation; Cancel changes nothing")
     fun historyIsSwitchedOffOnlyAfterConfirmation() = run {
         val queues = listOf(R.string.video_resume_playback_title, R.string.audio_resume_playback_title)
 
@@ -95,12 +94,11 @@ class SettingsDependenciesTest : KaspressoUITest() {
     }
 
     @Test
-    @Story("Настройки фона субтитров")
+    @Story("Background of subtitles")
     @Severity(SeverityLevel.MINOR)
-    @Description("TC-015.3: Цвет и прозрачность фона субтитров показаны только при включённом фоне")
-    fun subtitleBackgroundShowsItsColourAndOpacity() = before {
+    @Description("TC-015.3: Colour and opacity of the background are shown only while it is on")
+    fun subtitleBackgroundShowsItsColourAndOpacity() = prepare {
         AppSettingsSnapshot.reset(context, SettingsSection.SUBTITLES)
-    }.after {
     }.run {
         scenario(OpenSettingsSection(SettingsSection.SUBTITLES))
         // The rows are called "Color" and "Opacity", like those of the text, the shadow and the outline, so there is

@@ -1,6 +1,6 @@
 package org.videolan.vlc.kaspresso.tests.settings
 
-import androidx.test.ext.junit.rules.ActivityScenarioRule
+import android.app.Activity
 import com.kaspersky.kaspresso.testcases.core.testcontext.TestContext
 import io.qameta.allure.kotlin.Description
 import io.qameta.allure.kotlin.Epic
@@ -31,45 +31,44 @@ import org.videolan.vlc.kaspresso.utils.stepForEach
  * because entries and values that differ in length make the app store the wrong value or crash.
  */
 @Epic("VLC Android")
-@Feature("Настройки")
+@Feature("Settings")
 class SettingsChoicesTest : KaspressoUITest() {
 
-    override val activityRule = ActivityScenarioRule(PreferencesActivity::class.java)
+    override val startActivity: Class<out Activity>? = PreferencesActivity::class.java
 
     @Test
-    @Story("Списки выбора главного экрана настроек")
+    @Story("Lists of the main screen")
     @Severity(SeverityLevel.NORMAL)
-    @Description("TC-014.1: PiP, аппаратное ускорение, ориентация: каждый вариант выбирается и сохраняется")
+    @Description("TC-014.1: Background mode, hardware acceleration, orientation: every option can be picked and is kept")
     fun mainScreenChoicesAreSaved() = everyChoiceIsSaved(SettingsSection.MAIN)
 
     @Test
-    @Story("Списки выбора экрана Interface")
+    @Story("Lists of the Interface screen")
     @Severity(SeverityLevel.MINOR)
-    @Description("TC-014.2: Обрезка длинных названий: каждый вариант выбирается и сохраняется")
+    @Description("TC-014.2: Ellipsis of long titles: every option can be picked and is kept")
     fun interfaceChoicesAreSaved() = everyChoiceIsSaved(SettingsSection.INTERFACE)
 
     @Test
-    @Story("Списки выбора экрана Subtitles")
+    @Story("Lists of the Subtitles screen")
     @Severity(SeverityLevel.NORMAL)
-    @Description("TC-014.3: Размер и кодировка субтитров: каждый вариант выбирается и сохраняется")
+    @Description("TC-014.3: Size and encoding of subtitles: every option can be picked and is kept")
     fun subtitlesChoicesAreSaved() = everyChoiceIsSaved(SettingsSection.SUBTITLES)
 
     @Test
-    @Story("Списки выбора экрана Audio")
+    @Story("Lists of the Audio screen")
     @Severity(SeverityLevel.NORMAL)
-    @Description("TC-014.4: Возобновление аудио: каждый вариант выбирается и сохраняется")
+    @Description("TC-014.4: Resuming of audio: every option can be picked and is kept")
     fun audioChoicesAreSaved() = everyChoiceIsSaved(SettingsSection.AUDIO)
 
     @Test
-    @Story("Списки выбора экрана Casting")
+    @Story("Lists of the Casting screen")
     @Severity(SeverityLevel.NORMAL)
-    @Description("TC-014.5: Качество трансляции: каждый вариант выбирается и сохраняется")
+    @Description("TC-014.5: Conversion quality of casting: every option can be picked and is kept")
     fun castingChoicesAreSaved() = everyChoiceIsSaved(SettingsSection.CASTING)
 
-    private fun everyChoiceIsSaved(section: SettingsSection) = before {
+    private fun everyChoiceIsSaved(section: SettingsSection) = prepare {
         AppSettingsSnapshot.reset(context, section)
-        activityRule.scenario.recreate()
-    }.after {
+        reopenStartActivity()
     }.run {
         scenario(OpenSettingsSection(section))
         stepForEach(section.choices, { "Every option of ${it.key}" }) { everyOptionIsSaved(it) }

@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
-import androidx.test.ext.junit.rules.ActivityScenarioRule
 import org.videolan.television.ui.MainTvActivity
 import org.videolan.vlc.kaspresso.KaspressoUITest
 
@@ -19,7 +18,7 @@ import org.videolan.vlc.kaspresso.KaspressoUITest
  */
 abstract class TvUITest : KaspressoUITest() {
 
-    override val activityRule: ActivityScenarioRule<out Activity> = ActivityScenarioRule(MainTvActivity::class.java)
+    override val startActivity: Class<out Activity>? = MainTvActivity::class.java
 
     /**
      * Which image this was, written to logcat and never used to weaken an assertion: the report should not call

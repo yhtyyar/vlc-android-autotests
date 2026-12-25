@@ -13,106 +13,51 @@ import org.videolan.vlc.kaspresso.screens.MoreScreen
 import org.videolan.vlc.kaspresso.screens.NetworkStreamScreen
 import org.videolan.vlc.kaspresso.utils.ensureAppIsOpen
 
-/**
- * Тест-кейс: Сетевые потоки (Network Stream)
- *
- * Шаги теста:
- *  ==========
- *  1. Приложение открыто
- *  2. Перейти на More → Streams
- *  3. Проверить что отображаются поле URL и кнопка Play
- *  4. Ввести тестовый URL
- *  5. Проверить что URL введён
- *  6. Нажать Back
- *
- * Ожидаемый результат:
- *  - Экран Streams открывается
- *  - URL вводится корректно
- *  - Кнопка Play видна и активна
- */
+/** TC-009: the screen for opening a stream by its address. Playing one: TC-011. */
 @Epic("VLC Android")
-@Feature("Сетевые потоки")
+@Feature("Network streams")
 class NetworkStreamTest : KaspressoUITest() {
 
     @Test
-    @Story("Открытие и ввод URL сетевого потока")
+    @Story("Address of a stream")
     @Severity(SeverityLevel.NORMAL)
-    @Description(
-        "TC-009: Проверка экрана сетевых потоков — ввод URL.\n" +
-        "Приоритет: NORMAL\n" +
-        "Предусловия: Приложение запущено\n" +
-        "Постусловия: Возврат на главный экран"
-    )
+    @Description("TC-009: The address field takes a url and can be cleared; Back returns to More")
     fun networkStreamScreenAcceptsUrlInput() = run {
-        step("Предусловие: запустить приложение") {
+        val url = "rtsp://test.example/stream"
+
+        step("Open More, then Streams") {
             ensureAppIsOpen()
-        }
-
-        step("ШАГ 1: Перейти на вкладку More") {
-            MainScreen {
-                moreTab.click()
-            }
-            device.screenshots.take("stream_step1_more_tab")
-        }
-
-        step("ШАГ 2: Открыть Streams") {
-            MoreScreen {
-                streamsActionButton.click()
-            }
-            device.screenshots.take("stream_step2_streams_opened")
-        }
-
-        step("ШАГ 3: Проверить элементы экрана сетевого потока") {
+            MainScreen.moreTab.click()
+            MoreScreen.streamsActionButton.click()
             NetworkStreamScreen {
-                flakySafely {
-                    urlInputLayout.isVisible()
-                    playButton.isVisible()
-                }
+                urlInputLayout.isDisplayed()
+                playButton.isDisplayed()
             }
-            device.screenshots.take("stream_step3_elements_visible")
         }
 
-        step("ШАГ 4: Ввести тестовый URL") {
+        step("Type an address") {
+            // The field can already hold an address, taken from the history or the clipboard, and typing appends to it.
+            NetworkStreamScreen.urlInputLayout.edit {
+                clearText()
+                typeText(url)
+                hasText(url)
+            }
+        }
+
+        step("Clear it") {
+            NetworkStreamScreen.urlInputLayout.edit {
+                clearText()
+                hasEmptyText()
+            }
+        }
+
+        step("Back returns to More") {
+            // The first Back only takes the keyboard, so it is closed first.
             NetworkStreamScreen {
-                // Поле может быть не пустым к этому моменту (замечено на реальном
-                // прогоне: автозаполнение подставило URL из истории потоков), а
-                // typeText() дописывает к уже введённому тексту, а не заменяет его.
-                urlInputLayout.edit.clearText()
-                urlInputLayout.edit.typeText("rtsp://test.example/stream")
-                flakySafely { urlInputLayout.edit.hasText("rtsp://test.example/stream") }
+                closeSoftKeyboard()
+                pressBack()
             }
-            device.screenshots.take("stream_step4_url_typed")
-        }
-
-        step("ШАГ 5: Очистить поле URL") {
-            NetworkStreamScreen {
-                urlInputLayout.edit.clearText()
-                flakySafely { urlInputLayout.edit.hasEmptyText() }
-            }
-            device.screenshots.take("stream_step5_url_cleared")
-        }
-
-        step("ШАГ 6: Нажать Back — вернуться к меню More") {
-            // The url field still holds IME focus after ШАГ 4/5 — the first Back only
-            // dismisses the keyboard on a real device/emulator, it doesn't yet close the
-            // Streams screen. Close the IME explicitly so this Back is the one that does.
-            MainScreen.closeSoftKeyboard()
-            MainScreen.pressBack()
-            MoreScreen {
-                flakySafely { settingsButton.isVisible() }
-            }
-            device.screenshots.take("stream_step6_back_to_more")
-        }
-
-        step("ШАГ 7: Вернуться на вкладку Video") {
-            MainScreen {
-                videoTab.click()
-            }
-            device.screenshots.take("stream_step7_back_to_video")
-        }
-
-        step("Результат: экран Streams работает, ввод URL корректен") {
-            device.screenshots.take("stream_final_result")
+            MoreScreen.settingsButton.isDisplayed()
         }
     }
 }

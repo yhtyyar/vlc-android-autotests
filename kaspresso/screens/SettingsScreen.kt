@@ -13,10 +13,8 @@ import org.videolan.vlc.R
 import org.videolan.vlc.kaspresso.matchers.cannotScrollVertically
 
 /**
- * Page Object для экрана настроек (PreferencesActivity и её вложенных экранов).
- *
- * Settings — это RecyclerView, строка которого — Preference. Строка ищется по заголовку, который видит
- * пользователь, а не по ключу: ключ есть только у объекта Preference, на экране его нет.
+ * The settings (PreferencesActivity and the screens inside it): a RecyclerView, each row is a Preference. A row is found
+ * by the title the user reads and not by its key, which only the Preference object has.
  */
 object SettingsScreen : KScreen<SettingsScreen>() {
     override val layoutId: Int? = null

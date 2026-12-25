@@ -67,8 +67,7 @@ mkdir -p "$OUT/tv"
 [[ -d "$REPORTS" ]] && cp -r "$REPORTS" "$OUT/tv/html"
 echo "$RC" > "$OUT/tv/exit-code"
 
-mkdir -p "$OUT/device"
-adb pull /sdcard/Documents "$OUT/device/Documents" >/dev/null 2>&1 || true
+"$ROOT/scripts/pull_device_artifacts.sh" "$OUT"
 
 kill "$LOGCAT_PID" 2>/dev/null || true
 python3 "$ROOT/scripts/run_report.py" "$OUT" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"

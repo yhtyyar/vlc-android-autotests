@@ -7,83 +7,58 @@ import io.qameta.allure.kotlin.Severity
 import io.qameta.allure.kotlin.SeverityLevel
 import io.qameta.allure.kotlin.Story
 import org.junit.Test
+import org.videolan.vlc.R
 import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.MainScreen
+import org.videolan.vlc.kaspresso.utils.TestMediaProvider
 import org.videolan.vlc.kaspresso.utils.ensureAppIsOpen
 
 /**
- * Тест-кейс: Поиск медиафайлов через поисковую строку
+ * TC-005: search in the video library.
  *
- * Шаги теста:
- *  ==========
- *  1. Приложение открыто на вкладке Video
- *  2. Тап по иконке поиска (лупа) в Toolbar
- *  3. Ввести поисковый запрос "sample"
- *  4. Проверить что поле поиска содержит текст
- *  5. Нажать Back чтобы закрыть поиск
- *  6. Проверить что Toolbar вернулся в исходное состояние
- *
- * Ожидаемый результат:
- *  - Поисковая строка открывается
- *  - Текст вводится корректно
- *  - Закрытие поиска возвращает Toolbar
+ * Typing a word proves the text field works, not the search. What is checked here is the list under it: a query that
+ * matches keeps the video, one that does not says so, and closing the search brings the whole library back.
  */
 @Epic("VLC Android")
-@Feature("Поиск")
+@Feature("Search")
 class SearchTest : KaspressoUITest() {
 
     @Test
-    @Story("Открытие, ввод и закрытие поиска")
+    @Story("Search in the video library")
     @Severity(SeverityLevel.NORMAL)
-    @Description(
-        "TC-005: Поиск медиафайлов — ввод запроса и закрытие.\n" +
-        "Приоритет: NORMAL\n" +
-        "Предусловия: Приложение запущено\n" +
-        "Постусловия: Поиск закрыт, Toolbar виден"
-    )
-    fun searchFlowOpensAcceptsInputAndCloses() = run {
-        step("Предусловие: запустить приложение") {
+    @Description("TC-005: The query filters the video grid, an unknown one shows the empty state, closing restores the grid")
+    fun searchFlowOpensAcceptsInputAndCloses() = prepare {
+        TestMediaProvider.ensureVideo(this)
+    }.run {
+        val noMatch = "zzz no such video"
+
+        step("Open the app and the search") {
             ensureAppIsOpen()
+            MainScreen.searchButton.click()
         }
 
-        step("ШАГ 1: Убедиться что находимся на вкладке Video") {
+        step("Part of the name, in capitals: the video is found") {
             MainScreen {
-                videoTab.click()
+                searchField.replaceText("SAMPLE_VID")
+                videoCard(TestMediaProvider.VIDEO).isDisplayed()
             }
-            device.screenshots.take("search_step1_video_tab")
         }
 
-        step("ШАГ 2: Тап по иконке поиска в Toolbar") {
+        step("A name that does not exist: no videos, and the screen says for what") {
             MainScreen {
-                flakySafely { searchButton.isVisible() }
-                searchButton.click()
+                searchField.replaceText(noMatch)
+                emptyStateText.hasText(context.getString(R.string.empty_search, noMatch))
             }
-            device.screenshots.take("search_step2_search_opened")
         }
 
-        step("ШАГ 3: Ввод поискового запроса") {
-            MainScreen.searchField {
-                isDisplayed()
-                typeText("sample")
-                hasText("sample")
-            }
-            device.screenshots.take("search_step3_query_typed")
-        }
-
-        step("ШАГ 4: Нажать Back для закрытия поиска") {
-            MainScreen.pressBack()
-            device.screenshots.take("search_step4_search_closed")
-        }
-
-        step("ШАГ 5: Проверить что Toolbar вернулся (иконка поиска видна)") {
+        step("Close the search: the library is back") {
+            // The first Back takes the keyboard, so it is closed first.
             MainScreen {
-                flakySafely { searchButton.isVisible() }
+                closeSoftKeyboard()
+                pressBack()
+                searchButton.isDisplayed()
+                videoCard(TestMediaProvider.VIDEO).isDisplayed()
             }
-            device.screenshots.take("search_step5_toolbar_restored")
-        }
-
-        step("Результат: поиск открывается, ввод работает, закрывается корректно") {
-            device.screenshots.take("search_final_result")
         }
     }
 }

@@ -29,7 +29,7 @@ import org.videolan.vlc.kaspresso.utils.BrowserFixture.VIDEO
  * instead of the storage of the device (see [BrowserFixture]), so the whole list is asserted and not "at least one row".
  */
 @Epic("VLC Android")
-@Feature("Браузер файлов")
+@Feature("File browser")
 class FolderContentTest : KaspressoUITest() {
 
     private fun folderTest(showHidden: Boolean = false) = before {
@@ -40,9 +40,9 @@ class FolderContentTest : KaspressoUITest() {
     }
 
     @Test
-    @Story("Навигация по папкам")
+    @Story("Way through the folders")
     @Severity(SeverityLevel.CRITICAL)
-    @Description("TC-018.1: Заголовок называет открытую папку, Back возвращает на один уровень вверх")
+    @Description("TC-018.1: The title names the open folder, Back goes up one level at a time")
     fun backGoesUpOneFolderAtATime() = folderTest().run {
         scenario(OpenBrowserFolder(BrowserFixture.PARENT, BrowserFixture.ROOT, FOLDER))
         step("The folder shows its only file") { FileBrowserScreen.assertRows(BrowserFixture.NESTED_TRACK) }
@@ -62,11 +62,11 @@ class FolderContentTest : KaspressoUITest() {
     }
 
     @Test
-    @Story("Сортировка")
+    @Story("Sorting")
     @Severity(SeverityLevel.NORMAL)
     @Description(
-        "TC-018.2: Папки стоят перед файлами, числа в именах сравниваются как числа, обратный порядок " +
-            "применяется сразу и сохраняется после выхода из папки"
+        "TC-018.2: Folders stand before files, numbers in names compare as numbers, the reverse order " +
+            "applies at once and is kept after leaving the folder"
     )
     fun sortingByFileName() = folderTest().run {
         scenario(OpenBrowserFolder())
@@ -94,9 +94,9 @@ class FolderContentTest : KaspressoUITest() {
     }
 
     @Test
-    @Story("Поиск в папке")
+    @Story("Search in a folder")
     @Severity(SeverityLevel.NORMAL)
-    @Description("TC-018.3: Поиск оставляет подходящие строки, без совпадений называет запрос, очистка возвращает список")
+    @Description("TC-018.3: Search keeps the rows that match, names the query when none does, and gives the list back when cleared")
     fun filteringTheFolder() = folderTest().run {
         scenario(OpenBrowserFolder())
         step("Type a part of two names") {
@@ -120,11 +120,11 @@ class FolderContentTest : KaspressoUITest() {
     }
 
     @Test
-    @Story("Настройки отображения")
+    @Story("Display settings")
     @Severity(SeverityLevel.NORMAL)
     @Description(
-        "TC-018.4: «Show only multimedia files» и «Show hidden files» меняют список сразу, в обе стороны, " +
-            "и действуют после повторного входа в папку"
+        "TC-018.4: \"Show only multimedia files\" and \"Show hidden files\" change the list at once, both ways, " +
+            "and still apply when the folder is opened again"
     )
     fun hiddenAndUnknownFilesFollowTheDisplaySettings() = folderTest(showHidden = true).run {
         scenario(OpenBrowserFolder())

@@ -7,7 +7,9 @@ import io.qameta.allure.kotlin.Severity
 import io.qameta.allure.kotlin.SeverityLevel
 import io.qameta.allure.kotlin.Story
 import org.junit.Test
+import org.videolan.vlc.R
 import org.videolan.vlc.kaspresso.KaspressoUITest
+import org.videolan.vlc.kaspresso.screens.AboutScreen
 import org.videolan.vlc.kaspresso.screens.MainScreen
 import org.videolan.vlc.kaspresso.screens.MoreScreen
 import org.videolan.vlc.kaspresso.screens.NetworkStreamScreen
@@ -15,121 +17,54 @@ import org.videolan.vlc.kaspresso.screens.SettingsScreen
 import org.videolan.vlc.kaspresso.utils.ensureAppIsOpen
 
 /**
- * Тест-кейс: Меню "More" (Больше)
+ * TC-006: every entry of the More tab leads to its screen and Back leads to More.
  *
- * Шаги теста:
- *  ==========
- *  1. Приложение открыто
- *  2. Перейти на вкладку More
- *  3. Проверить видимость всех элементов:
- *     - Settings button
- *     - About button
- *     - Streams section
- *     - History section
- *  4. Открыть Streams
- *  5. Вернуться назад
- *  6. Открыть Settings
- *  7. Вернуться назад
- *
- * Ожидаемый результат:
- *  - Все элементы меню More видны
- *  - Переходы работают корректно
- *  - Назад возвращает к More
+ * History is not in the list: `MoreFragment` hides it while nothing has been played, so whether it is there depends on
+ * the tests that ran before.
  */
 @Epic("VLC Android")
-@Feature("Меню More")
+@Feature("More")
 class MoreMenuTest : KaspressoUITest() {
 
     @Test
-    @Story("Навигация по пунктам меню More")
+    @Story("Entries of the More tab")
     @Severity(SeverityLevel.NORMAL)
-    @Description(
-        "TC-006: Проверка меню More — все пункты и переходы.\n" +
-        "Приоритет: NORMAL\n" +
-        "Предусловия: Приложение запущено\n" +
-        "Постусловия: Возврат на главный экран"
-    )
+    @Description("TC-006: Streams, Settings and About open their screens, Back returns to More every time")
     fun allMoreMenuItemsAreAccessible() = run {
-        step("Предусловие: запустить приложение") {
+        step("Open More") {
             ensureAppIsOpen()
+            MainScreen.moreTab.click()
         }
 
-        step("ШАГ 1: Перейти на вкладку More") {
-            MainScreen {
-                moreTab.click()
-            }
-            device.screenshots.take("more_step1_more_tab")
-        }
-
-        step("ШАГ 2: Проверка видимости всех элементов") {
-            MoreScreen {
-                flakySafely {
-                    settingsButton.isVisible()
-                    aboutButton.isVisible()
-                    streamsEntry.isVisible()
-                }
-                // historyEntry сюда намеренно не входит: MoreFragment.kt скрывает секцию
-                // History (historyEntry.setGone()), когда история воспроизведения пуста —
-                // это легитимное поведение приложения, а не то, что этот тест должен
-                // требовать. На CI все тесты пакета делят один процесс без переустановки
-                // между классами, так что наличие истории зависит от порядка выполнения и
-                // того, успел ли до этого момента что-то реально проиграться.
-            }
-            device.screenshots.take("more_step2_elements_visible")
-        }
-
-        step("ШАГ 3: Открыть раздел Streams") {
-            MoreScreen {
-                streamsActionButton.click()
-            }
-            device.screenshots.take("more_step3_streams_opened")
-        }
-
-        step("ШАГ 4: Проверка экрана сетевых потоков") {
+        step("Streams: the address field and Play") {
+            MoreScreen.streamsActionButton.click()
             NetworkStreamScreen {
-                flakySafely {
-                    urlInputLayout.isVisible()
-                    playButton.isVisible()
-                }
+                urlInputLayout.isDisplayed()
+                playButton.isDisplayed()
+                closeSoftKeyboard()
+                pressBack()
             }
-            device.screenshots.take("more_step4_stream_screen")
+            MoreScreen.streamsEntry.isVisible()
         }
 
-        step("ШАГ 5: Нажать Back — вернуться к меню More") {
-            MainScreen.pressBack()
-            MoreScreen {
-                flakySafely { settingsButton.isVisible() }
-            }
-            device.screenshots.take("more_step5_back_to_more")
-        }
-
-        step("ШАГ 6: Открыть Settings") {
-            MoreScreen {
-                settingsButton.click()
-            }
+        step("Settings: the list of preferences") {
+            MoreScreen.settingsButton.click()
             SettingsScreen {
-                flakySafely { preferencesList.isVisible() }
+                assertTitle(R.string.preferences)
+                preferencesList.isDisplayed()
+                pressBack()
             }
-            device.screenshots.take("more_step6_settings_opened")
+            MoreScreen.settingsButton.isDisplayed()
         }
 
-        step("ШАГ 7: Нажать Back — вернуться к меню More") {
-            MainScreen.pressBack()
-            MoreScreen {
-                flakySafely { settingsButton.isVisible() }
+        step("About: the name of the app and its version") {
+            MoreScreen.aboutButton.click()
+            AboutScreen {
+                appName.hasText(R.string.app_name_full)
+                versionCard.isVisible()
+                pressBack()
             }
-            device.screenshots.take("more_step7_back_to_more")
-        }
-
-        step("ШАГ 8: Вернуться на вкладку Video") {
-            MainScreen {
-                videoTab.click()
-            }
-            device.screenshots.take("more_step8_back_to_video")
-        }
-
-        step("Результат: меню More работает, все переходы корректны") {
-            device.screenshots.take("more_final_result")
+            MoreScreen.aboutButton.isDisplayed()
         }
     }
 }

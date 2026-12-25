@@ -1,6 +1,6 @@
 package org.videolan.vlc.kaspresso.tests.settings
 
-import androidx.test.ext.junit.rules.ActivityScenarioRule
+import android.app.Activity
 import io.qameta.allure.kotlin.Description
 import io.qameta.allure.kotlin.Epic
 import io.qameta.allure.kotlin.Feature
@@ -29,52 +29,51 @@ import org.videolan.vlc.kaspresso.utils.stepForEach
  *  - they leave the setting changed for the next test; KaspressoUITest puts it back.
  */
 @Epic("VLC Android")
-@Feature("Настройки")
+@Feature("Settings")
 class SettingsTogglesTest : KaspressoUITest() {
 
-    override val activityRule = ActivityScenarioRule(PreferencesActivity::class.java)
+    override val startActivity: Class<out Activity>? = PreferencesActivity::class.java
 
     @Test
-    @Story("Переключатели главного экрана настроек")
+    @Story("Checkboxes of the main screen")
     @Severity(SeverityLevel.NORMAL)
-    @Description("TC-013.1: Каждый переключатель: значение по умолчанию, нажатие, сохранение после выхода с экрана")
+    @Description("TC-013.1: Every checkbox: the default, a tap, the value is kept after leaving the settings")
     fun mainScreenTogglesAreSaved() = everyToggleIsSaved(SettingsSection.MAIN)
 
     @Test
-    @Story("Переключатели экрана Interface")
+    @Story("Checkboxes of the Interface screen")
     @Severity(SeverityLevel.NORMAL)
-    @Description("TC-013.2: Каждый переключатель: значение по умолчанию, нажатие, сохранение после выхода с экрана")
+    @Description("TC-013.2: Every checkbox: the default, a tap, the value is kept after leaving the settings")
     fun interfaceTogglesAreSaved() = everyToggleIsSaved(SettingsSection.INTERFACE)
 
     @Test
-    @Story("Переключатели экрана Video")
+    @Story("Checkboxes of the Video screen")
     @Severity(SeverityLevel.NORMAL)
-    @Description("TC-013.3: Каждый переключатель: значение по умолчанию, нажатие, сохранение после выхода с экрана")
+    @Description("TC-013.3: Every checkbox: the default, a tap, the value is kept after leaving the settings")
     fun videoTogglesAreSaved() = everyToggleIsSaved(SettingsSection.VIDEO)
 
     @Test
-    @Story("Переключатели экрана Subtitles")
+    @Story("Checkboxes of the Subtitles screen")
     @Severity(SeverityLevel.NORMAL)
-    @Description("TC-013.4: Каждый переключатель: значение по умолчанию, нажатие, сохранение после выхода с экрана")
+    @Description("TC-013.4: Every checkbox: the default, a tap, the value is kept after leaving the settings")
     fun subtitlesTogglesAreSaved() = everyToggleIsSaved(SettingsSection.SUBTITLES)
 
     @Test
-    @Story("Переключатели экрана Audio")
+    @Story("Checkboxes of the Audio screen")
     @Severity(SeverityLevel.NORMAL)
-    @Description("TC-013.5: Каждый переключатель: значение по умолчанию, нажатие, сохранение после выхода с экрана")
+    @Description("TC-013.5: Every checkbox: the default, a tap, the value is kept after leaving the settings")
     fun audioTogglesAreSaved() = everyToggleIsSaved(SettingsSection.AUDIO)
 
     @Test
-    @Story("Переключатели экрана Casting")
+    @Story("Checkboxes of the Casting screen")
     @Severity(SeverityLevel.NORMAL)
-    @Description("TC-013.6: Каждый переключатель: значение по умолчанию, нажатие, сохранение после выхода с экрана")
+    @Description("TC-013.6: Every checkbox: the default, a tap, the value is kept after leaving the settings")
     fun castingTogglesAreSaved() = everyToggleIsSaved(SettingsSection.CASTING)
 
-    private fun everyToggleIsSaved(section: SettingsSection) = before {
+    private fun everyToggleIsSaved(section: SettingsSection) = prepare {
         AppSettingsSnapshot.reset(context, section)
         // The first screen is already open with the old values.
-        activityRule.scenario.recreate()
-    }.after {
+        reopenStartActivity()
     }.run {
         scenario(OpenSettingsSection(section))
 
@@ -88,8 +87,7 @@ class SettingsTogglesTest : KaspressoUITest() {
         }
 
         step("Leave the settings and come back") {
-            activityRule.scenario.recreate()
-            if (section.row != null) SettingsScreen.pressBack()
+            reopenStartActivity()
         }
         scenario(OpenSettingsSection(section))
 
@@ -104,7 +102,8 @@ class SettingsTogglesTest : KaspressoUITest() {
         }
     }
 
+    /** Read with the opposite value as the default: a key that was never written must not pass for the right value. */
     private fun assertStored(toggle: Toggle, expected: Boolean) = assertEquals(
-        "stored value of ${toggle.key}", expected, Settings.getInstance(context).getBoolean(toggle.key, toggle.default)
+        "stored value of ${toggle.key}", expected, Settings.getInstance(context).getBoolean(toggle.key, !expected)
     )
 }

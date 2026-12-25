@@ -7,6 +7,7 @@ import io.qameta.allure.kotlin.Severity
 import io.qameta.allure.kotlin.SeverityLevel
 import io.qameta.allure.kotlin.Story
 import org.junit.Test
+import org.videolan.vlc.R
 import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.FileBrowserScreen
 import org.videolan.vlc.kaspresso.screens.MainBrowserScreen
@@ -14,98 +15,39 @@ import org.videolan.vlc.kaspresso.screens.MainScreen
 import org.videolan.vlc.kaspresso.utils.ensureAppIsOpen
 
 /**
- * Тест-кейс: Браузер файлов (Browse)
- *
- * Шаги теста:
- *  ==========
- *  1. Приложение открыто
- *  2. Перейти на вкладку Browse
- *  3. Проверить что отображаются секции: Favorites, Local, Network
- *  4. Клик по Local storage
- *  5. Проверить что открылся список файлов/папок
- *  6. Нажать Back
- *  7. Вернуться на Video
- *
- * Ожидаемый результат:
- *  - Корневой экран браузера показывает 3 секции
- *  - Переход в Local storage работает
- *  - Назад возвращает к корню браузера
+ * TC-008: the root of the file browser. What is inside a folder, its order, menus and selection: TC-018.
  */
 @Epic("VLC Android")
-@Feature("Браузер файлов")
+@Feature("File browser")
 class FileBrowserTest : KaspressoUITest() {
 
     @Test
-    @Story("Навигация по браузеру файлов")
+    @Story("Root of the browser")
     @Severity(SeverityLevel.NORMAL)
-    @Description(
-        "TC-008: Проверка браузера файлов — корневой экран и переход в Local.\n" +
-        "Приоритет: NORMAL\n" +
-        "Предусловия: Приложение запущено\n" +
-        "Постусловия: Возврат на главный экран"
-    )
+    @Description("TC-008: Browse shows its three sections; the internal storage opens and Back returns to the root")
     fun fileBrowserNavigationWorks() = run {
-        step("Предусловие: запустить приложение") {
-            ensureAppIsOpen()
-        }
+        step("Open the app") { ensureAppIsOpen() }
 
-        step("ШАГ 1: Перейти на вкладку Browse") {
-            MainScreen {
-                directoriesTab.click()
-            }
-            device.screenshots.take("browser_step1_browse_tab")
-        }
-
-        step("ШАГ 2: Проверить что видны все секции корневого экрана") {
+        step("Browse shows Favorites, Storages and Local network") {
+            MainScreen.directoriesTab.click()
             MainBrowserScreen {
-                flakySafely {
-                    favoritesEntry.isVisible()
-                    localEntry.isVisible()
-                    networkEntry.isVisible()
-                }
+                favoritesEntry.isVisible()
+                localEntry.isVisible()
+                networkEntry.isVisible()
             }
-            device.screenshots.take("browser_step2_root_sections")
         }
 
-        step("ШАГ 3: Клик по Local storage") {
-            MainBrowserScreen {
-                openFirstStorage()
-            }
-            device.screenshots.take("browser_step3_local_storage_opened")
-        }
-
-        step("ШАГ 4: Проверка что открылся список файлов/папок") {
-            // Либо список файлов, либо пустое состояние — оба кейса валидны
+        step("The first storage is the internal memory, and it lists the Download folder") {
+            MainBrowserScreen.openFirstStorage()
             FileBrowserScreen {
-                // Проверяем что хотя бы один элемент виден (fileList или emptyState)
-                flakySafely(timeoutMs = 10000) {
-                    try {
-                        fileList.isVisible()
-                    } catch (e: Exception) {
-                        emptyState.isVisible()
-                    }
-                }
+                assertTitle(context.getString(R.string.internal_memory))
+                row("Download").title.isDisplayed()
             }
-            device.screenshots.take("browser_step4_file_list")
         }
 
-        step("ШАГ 5: Нажать Back — вернуться к корневому экрану браузера") {
-            MainScreen.pressBack()
-            MainBrowserScreen {
-                flakySafely { localEntry.isVisible() }
-            }
-            device.screenshots.take("browser_step5_back_to_root")
-        }
-
-        step("ШАГ 6: Вернуться на вкладку Video") {
-            MainScreen {
-                videoTab.click()
-            }
-            device.screenshots.take("browser_step6_back_to_video")
-        }
-
-        step("Результат: браузер файлов работает, навигация корректна") {
-            device.screenshots.take("browser_final_result")
+        step("Back returns to the root of the browser") {
+            FileBrowserScreen.pressBack()
+            MainBrowserScreen.localEntry.isDisplayed()
         }
     }
 }

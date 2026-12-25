@@ -5,13 +5,7 @@ import io.github.kakaocup.kakao.common.views.KView
 import io.github.kakaocup.kakao.recycler.KRecyclerView
 import org.videolan.vlc.R
 
-/**
- * Page Object для корневого экрана браузера (MainBrowserFragment).
- * Layout: res/layout/main_browser_fragment.xml
- *
- * Это первый экран при клике на таб "Browse" (Directories).
- * Содержит три секции: Favorites, Local storage, Network.
- */
+/** The Browse tab (MainBrowserFragment): Favorites, Storages, Local network. */
 object MainBrowserScreen : KScreen<MainBrowserScreen>() {
     override val layoutId: Int? = null
     override val viewClass: Class<*>? = null
@@ -21,8 +15,8 @@ object MainBrowserScreen : KScreen<MainBrowserScreen>() {
     val networkEntry = KView { withId(R.id.network_browser_entry) }
 
     /**
-     * Открывает первое хранилище в секции Storages. Клик по самой секции (TitleListView)
-     * никуда не ведёт: обработчик висит на карточках внутренней RecyclerView (R.id.list).
+     * Opens the first card of the Storages section. A tap on the section itself leads nowhere: the listener is on the
+     * cards of the list inside it.
      */
     fun openFirstStorage() = storagesList.emptyFirstChild { click() }
 

@@ -30,7 +30,7 @@ import org.videolan.vlc.kaspresso.utils.stepForEach
  * menus open and that a few of the options are there; here the set of options is exact, and Delete is carried through.
  */
 @Epic("VLC Android")
-@Feature("Браузер файлов")
+@Feature("File browser")
 class FileActionsTest : KaspressoUITest() {
 
     private class Menu(val row: String, vararg val options: Int)
@@ -63,9 +63,9 @@ class FileActionsTest : KaspressoUITest() {
     }
 
     @Test
-    @Story("Контекстное меню")
+    @Story("Context menu")
     @Severity(SeverityLevel.NORMAL)
-    @Description("TC-018.5: Меню папки, видео, аудио и неизвестного файла: ровно те действия, которые к ним применимы")
+    @Description("TC-018.5: The menu of a folder, a video, a track and an unknown file has exactly the actions that apply to it")
     fun contextMenuFitsTheKindOfFile() = fileTest().run {
         scenario(OpenBrowserFolder())
         step("The contents of \"$FOLDER\" are counted: the menu depends on it") {
@@ -83,11 +83,11 @@ class FileActionsTest : KaspressoUITest() {
     }
 
     @Test
-    @Story("Множественный выбор")
+    @Story("Selection")
     @Severity(SeverityLevel.NORMAL)
     @Description(
-        "TC-018.6: Долгое нажатие и нажатие на значок выделяют строку, счётчик верен, " +
-            "«Information» есть только для одного медиафайла, снятие последнего выделения закрывает панель"
+        "TC-018.6: A long press and a tap on the icon select a row, the counter is right, " +
+            "Information is offered for a single media file only, the bar closes with the last selection"
     )
     fun selectingSeveralRows() = fileTest().run {
         scenario(OpenBrowserFolder())
@@ -132,9 +132,9 @@ class FileActionsTest : KaspressoUITest() {
     }
 
     @Test
-    @Story("Удаление")
+    @Story("Delete")
     @Severity(SeverityLevel.CRITICAL)
-    @Description("TC-018.7: Удаление спрашивает, называя файл; отмена его оставляет, согласие убирает из списка и с диска")
+    @Description("TC-018.7: Delete asks and names the file; Cancel keeps it, OK removes it from the list and from the disk")
     fun deletingOneFile() = fileTest().run {
         scenario(OpenBrowserFolder())
         step("Choose Delete and change your mind") {
@@ -159,9 +159,9 @@ class FileActionsTest : KaspressoUITest() {
     }
 
     @Test
-    @Story("Удаление")
+    @Story("Delete")
     @Severity(SeverityLevel.CRITICAL)
-    @Description("TC-018.8: Несколько выделенных файлов удаляются вместе, вопрос называет их число, соседние файлы целы")
+    @Description("TC-018.8: Several selected files go together, the question tells how many, the files next to them stay")
     fun deletingSeveralFiles() = fileTest().run {
         scenario(OpenBrowserFolder())
         step("Select both tracks and delete them") {

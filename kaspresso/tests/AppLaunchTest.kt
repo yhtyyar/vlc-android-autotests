@@ -1,137 +1,48 @@
 package org.videolan.vlc.kaspresso.tests
 
-import androidx.test.uiautomator.By
-import androidx.test.uiautomator.Until
+import android.app.Activity
 import io.qameta.allure.kotlin.Description
 import io.qameta.allure.kotlin.Epic
 import io.qameta.allure.kotlin.Feature
 import io.qameta.allure.kotlin.Severity
 import io.qameta.allure.kotlin.SeverityLevel
-import io.qameta.allure.kotlin.Step
 import io.qameta.allure.kotlin.Story
-import java.util.regex.Pattern
 import org.junit.Test
+import org.videolan.vlc.gui.MainActivity
 import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.MainScreen
 import org.videolan.vlc.kaspresso.utils.dismissTransientDialogsIfPresent
+import org.videolan.vlc.kaspresso.utils.openAppFromLauncher
 
 /**
- * Тест-кейс: Запуск приложения VLC Android
+ * TC-001: the app starts from its icon.
  *
- * Шаги теста (путь мануального тестировщика):
- *  ===========================================
- *  1. Вернуться на домашний экран устройства (кнопка Home)
- *  2. Открыть список приложений (свайп вверх)
- *  3. Найти иконку VLC в списке приложений
- *  4. Тап по иконке VLC
- *  5. Ожидание загрузки — проверить что появляется главный экран
- *  6. Убедиться что видна нижняя навигация с табами:
- *     Video, Audio, Browse, Playlists, More
- *
- * Ожидаемый результат:
- *  - Приложение запускается без вылетов
- *  - Главный экран отображается с табами навигации
- *  - Таб "Video" выбран по умолчанию
- *
- * Фактический результат: [заполняется при выполнении теста]
- * Статус: PASS / FAIL
- * Скриншоты: прикрепляются автоматически на каждом шаге
+ * The one test that goes through the launcher and `StartActivity`, the door every user comes in by; the others open the
+ * main screen directly. The process itself is already running, because the test lives in it, so this is not a cold
+ * start: how long that takes is measured from the host (docs/REPORT.md).
  */
 @Epic("VLC Android")
-@Feature("Запуск приложения")
+@Feature("Launch")
 class AppLaunchTest : KaspressoUITest() {
 
+    override val startActivity: Class<out Activity>? = null
+
     @Test
-    @Story("Запуск из лаунчера")
+    @Story("Start from the launcher")
     @Severity(SeverityLevel.BLOCKER)
-    @Description(
-        "TC-001: Запуск приложения VLC Android через иконку в лаунчере.\n" +
-        "Приоритет: BLOCKER\n" +
-        "Предусловия: Приложение установлено на устройстве\n" +
-        "Постусловия: Приложение запущено и отображает главный экран"
-    )
+    @Description("TC-001: A tap on the icon in the launcher opens the main screen with its five tabs")
     fun userLaunchesAppFromHomeScreen() = run {
-        step("ШАГ 1: Вернуться на домашний экран") {
-            device.uiDevice.pressHome()
-            device.uiDevice.waitForIdle(3000)
-            device.screenshots.take("step1_home_screen")
-        }
+        step("Go home, open the app list, tap the icon of VLC") { openAppFromLauncher() }
 
-        step("ШАГ 2: Открыть список приложений (свайп вверх)") {
-            val screenHeight = device.uiDevice.displayHeight
-            val screenWidth = device.uiDevice.displayWidth
-            device.uiDevice.swipe(
-                screenWidth / 2, screenHeight - 100,
-                screenWidth / 2, screenHeight / 3,
-                20
-            )
-            device.uiDevice.waitForIdle(3000)
-            device.screenshots.take("step2_app_drawer")
-        }
-
-        step("ШАГ 3: Найти иконку VLC и тапнуть по ней") {
-            val vlcIcon = device.uiDevice.findObject(
-                androidx.test.uiautomator.UiSelector().text("VLC")
-            )
-            if (vlcIcon != null && vlcIcon.exists()) {
-                vlcIcon.click()
-            } else {
-                // Fallback: запуск через adb
-                device.uiDevice.executeShellCommand(
-                    "am start -n ${VLC_PACKAGE}/org.videolan.vlc.gui.MainActivity"
-                )
-            }
-            device.uiDevice.waitForIdle(3000)
-            device.screenshots.take("step3_app_launched")
-        }
-
-        step("ШАГ 4: Ожидание загрузки главного экрана") {
-            // Wait for the main screen (the Video tab label), not for a fixed time.
-            device.uiDevice.wait(
-                Until.hasObject(
-                    By.res(Pattern.compile(".*navigation_bar_item_large_label_view")).text("Video")
-                ),
-                15_000
-            )
-            // Этот запуск идёт через реальную иконку в лаунчере (StartActivity), а не через
-            // ActivityScenarioRule (который запускает MainActivity напрямую и никогда не
-            // показывает эти экраны) — поэтому именно здесь может появиться Welcome-визард
-            // онбординга или debug-диалог "Auto update". baseSetUp() их не увидит, т.к.
-            // отработал раньше, до этого запуска.
+        step("Close the questions of a first start: the main screen is in front") {
             dismissTransientDialogsIfPresent()
-            device.screenshots.take("step4_main_screen_loading")
+            device.activities.isCurrent(MainActivity::class.java)
         }
 
-        step("ШАГ 5: Проверка видимости табов навигации") {
-            flakySafely(timeoutMs = 15000) {
-                MainScreen {
-                    videoTab.isVisible()
-                    audioTab.isVisible()
-                    directoriesTab.isVisible()
-                    playlistsTab.isVisible()
-                    moreTab.isVisible()
-                }
-            }
-            device.screenshots.take("step5_navigation_tabs_visible")
-        }
-
-        step("ШАГ 6: Проверка что таб Video открывается и показывает грид") {
-            // Не предполагаем, что Video — активный таб: приложение помнит последний
-            // открытый таб (KEY_FRAGMENT_ID) и восстанавливает именно его при запуске, так
-            // что дефолт на "Video" не гарантирован. Явно кликаем сами.
-            // На чистой установке (CI-эмулятор) медиатека пуста: грид скрыт, показан empty
-            // state "No media files found". Оба состояния означают, что вкладка открылась.
+        step("All five tabs are on the screen") {
             MainScreen {
-                videoTab.click()
-                flakySafely {
-                    try {
-                        videoGridList.isVisible()
-                    } catch (e: Throwable) {
-                        videoGridEmptyState.isVisible()
-                    }
-                }
+                listOf(videoTab, audioTab, directoriesTab, playlistsTab, moreTab).forEach { it.isDisplayed() }
             }
-            device.screenshots.take("step6_video_tab_active")
         }
     }
 }

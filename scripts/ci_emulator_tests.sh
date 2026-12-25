@@ -130,11 +130,8 @@ adb shell touch /sdcard/Documents/.nomedia
 run_suite main "$LIMIT" "${FILTER[@]}"
 MAIN_RC=$?
 
-# Kaspresso screenshots, view dumps, logcat and video per test. Their location depends on the Kaspresso version
-# and API level, so pull every known place; missing ones are not an error.
-mkdir -p "$OUT/device"
-adb pull /sdcard/Documents "$OUT/device/Documents" >/dev/null 2>&1 || true
-adb pull /sdcard/googletest "$OUT/device/googletest" >/dev/null 2>&1 || true
+# Allure results (screenshots, view dumps and the logcat of every test are attached to them) and the videos.
+"$ROOT/scripts/pull_device_artifacts.sh" "$OUT"
 
 kill "$LOGCAT_PID" 2>/dev/null || true
 grep -a "MainLooperWatchdog" "$OUT/logcat.txt" > "$OUT/main-looper-watchdog.txt" 2>/dev/null || true

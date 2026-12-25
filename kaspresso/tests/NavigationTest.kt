@@ -1,5 +1,6 @@
 package org.videolan.vlc.kaspresso.tests
 
+import io.github.kakaocup.kakao.common.views.KView
 import io.qameta.allure.kotlin.Description
 import io.qameta.allure.kotlin.Epic
 import io.qameta.allure.kotlin.Feature
@@ -8,112 +9,65 @@ import io.qameta.allure.kotlin.SeverityLevel
 import io.qameta.allure.kotlin.Story
 import org.junit.Test
 import org.videolan.vlc.kaspresso.KaspressoUITest
+import org.videolan.vlc.kaspresso.screens.MainBrowserScreen
 import org.videolan.vlc.kaspresso.screens.MainScreen
+import org.videolan.vlc.kaspresso.screens.MoreScreen
+import org.videolan.vlc.kaspresso.screens.PlaylistsScreen
 import org.videolan.vlc.kaspresso.utils.TestMediaProvider
 import org.videolan.vlc.kaspresso.utils.ensureAppIsOpen
+import org.videolan.vlc.kaspresso.utils.stepForEach
 
 /**
- * Тест-кейс: Навигация по основным разделам приложения
+ * TC-002: every tab of the main screen opens its own content.
  *
- * Шаги теста:
- *  ==========
- *  1. Приложение открыто на главном экране
- *  2. Последовательно переключиться на каждый таб:
- *     - Audio
- *     - Browse (Directories)
- *     - Playlists
- *     - More
- *     - Video (возврат)
- *  3. На каждом табе проверить что контент обновился
- *  4. Убедиться что переключение сопровождается анимацией
- *
- * Ожидаемый результат:
- *  - Все табы доступны и кликабельны
- *  - Контент меняется при переключении табов
- *  - Анимация переключения видна пользователю
- *  - Нет вылетов или зависаний
+ * All tabs draw into the same container, so "the container is visible" is true on any of them. Each tab is checked by
+ * something only it has, and by the selection of its item in the navigation bar.
  */
 @Epic("VLC Android")
-@Feature("Навигация")
+@Feature("Navigation")
 class NavigationTest : KaspressoUITest() {
 
+    private class Tab(val name: String, val item: KView, val assertContent: () -> Unit)
+
     @Test
-    @Story("Переключение табов")
+    @Story("Tabs of the main screen")
     @Severity(SeverityLevel.BLOCKER)
-    @Description(
-        "TC-002: Последовательное переключение между всеми табами нижней навигации.\n" +
-        "Приоритет: BLOCKER\n" +
-        "Предусловия: Приложение запущено, виден главный экран\n" +
-        "Постусловия: Все табы протестированы"
-    )
-    fun switchingBetweenAllTabsWorksSmoothly() = before {
-        // With an empty library VLC hides the video grid this test looks for.
+    @Description("TC-002: Each tab is selected by a tap and shows its own content, the way back to Video included")
+    fun switchingBetweenAllTabsWorksSmoothly() = prepare {
+        // With an empty library VLC hides the video grid and the audio lists.
         TestMediaProvider.ensureVideo(this)
-    }.after {
+        TestMediaProvider.ensureAudio(this)
     }.run {
-        step("Предусловие: убедиться что приложение открыто") {
-            ensureAppIsOpen()
-            device.screenshots.take("nav_start_screen")
+        val tabs = with(MainScreen) {
+            val video = Tab("Video", videoTab) { videoGridList.isDisplayed() }
+            listOf(
+                Tab("Audio", audioTab) { tracksSubTab.isDisplayed() },
+                Tab("Browse", directoriesTab) {
+                    MainBrowserScreen {
+                        favoritesEntry.isVisible()
+                        localEntry.isDisplayed()
+                    }
+                },
+                Tab("Playlists", playlistsTab) { PlaylistsScreen.assertIsOpen() },
+                Tab("More", moreTab) {
+                    MoreScreen {
+                        settingsButton.isDisplayed()
+                        aboutButton.isDisplayed()
+                    }
+                },
+                video,
+            )
         }
 
-        // ======== Вкладка VIDEO (по умолчанию) ========
-        step("TAB: Video — проверить что отображается контент") {
-            MainScreen {
-                videoTab.click()
-                flakySafely { videoGridList.isVisible() }
+        step("Open the app on the Video tab") { ensureAppIsOpen() }
+
+        stepForEach(tabs, { "${it.name}: selected, and shows its content" }) { tab ->
+            tab.item {
+                isNotSelected()
+                click()
+                isSelected()
             }
-            device.screenshots.take("nav_video_tab")
-        }
-
-        // ======== Вкладка AUDIO ========
-        step("TAB: Audio — переключиться и проверить контент") {
-            MainScreen {
-                audioTab.click()
-                flakySafely { audioList.isVisible() }
-            }
-            device.screenshots.take("nav_audio_tab")
-        }
-
-        // ======== Вкладка BROWSE ========
-        step("TAB: Browse — переключиться и проверить контент") {
-            MainScreen {
-                directoriesTab.click()
-                flakySafely { fragmentPlaceholder.isVisible() }
-            }
-            device.screenshots.take("nav_browse_tab")
-        }
-
-        // ======== Вкладка PLAYLISTS ========
-        step("TAB: Playlists — переключиться и проверить контент") {
-            MainScreen {
-                playlistsTab.click()
-                flakySafely { fragmentPlaceholder.isVisible() }
-            }
-            device.screenshots.take("nav_playlists_tab")
-        }
-
-        // ======== Вкладка MORE ========
-        step("TAB: More — переключиться и проверить контент") {
-            MainScreen {
-                moreTab.click()
-                // На More нет стандартного RecyclerView — проверяем что placeholder виден
-                flakySafely { fragmentPlaceholder.isVisible() }
-            }
-            device.screenshots.take("nav_more_tab")
-        }
-
-        // ======== Возврат на VIDEO ========
-        step("TAB: Вернуться на Video — проверить что контент восстановился") {
-            MainScreen {
-                videoTab.click()
-                flakySafely { videoGridList.isVisible() }
-            }
-            device.screenshots.take("nav_back_to_video_tab")
-        }
-
-        step("Результат: все табы переключаются корректно, анимация видна") {
-            // Финальный скриншот доказательства
-            device.screenshots.take("nav_final_result")
+            tab.assertContent()
         }
     }
 }

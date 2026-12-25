@@ -10,13 +10,7 @@ import io.github.kakaocup.kakao.text.KTextView
 import org.hamcrest.Matcher
 import org.videolan.vlc.R
 
-/**
- * Page Object для экрана браузера файлов (FileBrowserFragment).
- * Layout: res/layout/directory_browser.xml
- *
- * Показывает содержимое конкретной папки/директории.
- * Для корневого экрана (MainBrowserFragment) см. [MainBrowserScreen].
- */
+/** The content of one folder (FileBrowserFragment). The root of the browser is [MainBrowserScreen]. */
 object FileBrowserScreen : KScreen<FileBrowserScreen>() {
     override val layoutId: Int? = null
     override val viewClass: Class<*>? = null
@@ -26,7 +20,6 @@ object FileBrowserScreen : KScreen<FileBrowserScreen>() {
         itemTypeBuilder = { itemType(::BrowserRow) }
     )
 
-    val emptyState = KView { withId(R.id.empty_loading) }
     val emptyText = KTextView { withId(R.id.emptyTextView); isDisplayed() }
 
     /** Star in the toolbar of an open folder; its description says what the next tap will do. */

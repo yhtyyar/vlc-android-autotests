@@ -27,8 +27,9 @@ on:
         type: string
         default: ''
 
+# A newer run replaces an older one of the same kind; a smoke run or a single class does not cancel the regression.
 concurrency:
-  group: emulator-${{ github.ref }}
+  group: emulator-${{ github.ref }}-${{ inputs.suite }}-${{ inputs.test_class }}-${{ inputs.mutant }}
   cancel-in-progress: true
 
 env:

@@ -2,7 +2,18 @@ diff --git a/application/app/build.gradle b/application/app/build.gradle
 index 19c753c32..a0c081804 100644
 --- a/application/app/build.gradle
 +++ b/application/app/build.gradle
-@@ -167,6 +167,7 @@ dependencies {
+@@ -34,7 +34,9 @@ android {
+         vectorDrawables.useSupportLibrary = true
+         multiDexEnabled = true
+ 
+-        testInstrumentationRunner "org.videolan.vlc.MultidexTestRunner"
++        // KaspressoRunner passes the events of the run to the Allure listener. MultidexTestRunner only installs
++        // MultiDex, which Android 5 and later do on their own.
++        testInstrumentationRunner "com.kaspersky.kaspresso.runner.KaspressoRunner"
+         // The following argument makes the Android Test Orchestrator run its
+         // "pm clear" command after each test invocation. This command ensures
+         // that the app's state is completely cleared between tests.
+@@ -167,6 +169,7 @@ dependencies {
      implementation project(':application:remote-access-server')
      testImplementation project(':application:television')
      testImplementation project(':application:remote-access-server')
@@ -10,7 +21,7 @@ index 19c753c32..a0c081804 100644
  
      androidTestImplementation "androidx.test.espresso:espresso-contrib:$rootProject.espressoVersion"
      androidTestImplementation "androidx.test.espresso:espresso-core:$rootProject.espressoVersion"
-@@ -191,4 +192,10 @@ dependencies {
+@@ -191,4 +194,10 @@ dependencies {
      androidTestImplementation "androidx.test:rules:$rootProject.ext.testCore"
      androidTestImplementation 'com.jraska:falcon:2.2.0'
      androidTestImplementation 'tools.fastlane:screengrab:2.1.0'

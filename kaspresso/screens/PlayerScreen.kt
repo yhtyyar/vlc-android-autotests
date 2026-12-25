@@ -10,13 +10,7 @@ import io.github.kakaocup.kakao.text.KTextView
 import org.videolan.vlc.R
 import java.util.regex.Pattern
 
-/**
- * Page Object для видео-плеера (VideoPlayerActivity).
- * Экран контролов: res/layout/player_hud.xml + player_hud_right.xml
- *
- * Элементы управления появляются при тапе по экрану.
- * После нескольких секунд бездействия контролы исчезают автоматически.
- */
+/** The video player (VideoPlayerActivity). Its controls come up on a tap and hide again after a few seconds. */
 object PlayerScreen : KScreen<PlayerScreen>() {
     override val layoutId: Int? = null
     override val viewClass: Class<*>? = null
@@ -36,11 +30,4 @@ object PlayerScreen : KScreen<PlayerScreen>() {
 
     // ======== Title & Info ========
     val title = KTextView { withId(R.id.player_overlay_title) }
-    val subtitleTrackButton = KImageView { withId(R.id.player_overlay_tracks) }
-
-    // ======== Options ========
-    val orientationLockButton = KImageView { withId(R.id.orientation_toggle) }
-
-    // ======== Loading ========
-    val loadingSpinner = KView { withId(R.id.player_overlay_loading) }
 }

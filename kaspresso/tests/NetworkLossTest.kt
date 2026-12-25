@@ -1,7 +1,7 @@
 package org.videolan.vlc.kaspresso.tests
 
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.UiSelector
+import androidx.test.uiautomator.By
 import com.kaspersky.kaspresso.testcases.core.testcontext.BaseTestContext
 import com.kaspersky.kaspresso.testcases.core.testcontext.TestContext
 import io.qameta.allure.kotlin.Description
@@ -102,9 +102,9 @@ class NetworkLossTest : KaspressoUITest() {
      * Before the first stream there is nothing to leave and no Back is pressed.
      */
     private fun BaseTestContext.leaveWhateverIsOverTheMainScreen() {
-        val videoTab = UiSelector().text("Video").className("android.widget.TextView")
+        val videoTab = By.res(VLC_PACKAGE, "nav_video")
         flakySafely(timeoutMs = 30_000, intervalMs = 2_000, failureMessage = "The main screen did not come back") {
-            if (!device.uiDevice.findObject(videoTab).exists()) {
+            if (!device.uiDevice.hasObject(videoTab)) {
                 device.uiDevice.pressBack()
                 throw AssertionError("the navigation bar is not shown yet")
             }
@@ -134,9 +134,8 @@ class NetworkLossTest : KaspressoUITest() {
 
     /**
      * Waits until the playback position stops changing. A single reading cannot tell a stalled stream from a
-     * playing one, so each attempt compares with the one before it, the way
-     * [org.videolan.vlc.kaspresso.matchers.isProgressChanging] does for a progress bar. The position can
-     * also drop to 0 when libvlc gives the stream up: that is one change, and the next attempt sees it
+     * playing one, so each attempt compares with the one before it. The position can also
+     * drop to 0 when libvlc gives the stream up: that is one change, and the next attempt sees it
      * standing still.
      */
     private fun BaseTestContext.awaitStalledPlayback() {

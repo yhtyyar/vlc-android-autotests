@@ -8,14 +8,7 @@ import io.github.kakaocup.kakao.progress.KSeekBar
 import io.github.kakaocup.kakao.text.KTextView
 import org.videolan.vlc.R
 
-/**
- * Page Object для аудио-плеера (AudioPlayer).
- * Layout: res/layout/audio_player.xml
- *
- * Есть два режима отображения:
- *  1. Развёрнутый полноэкранный плеер
- *  2. Сжатый мини-плеер внизу экрана
- */
+/** The audio player (AudioPlayer): a bottom sheet, collapsed to a mini player or expanded to the full screen. */
 object AudioPlayerScreen : KScreen<AudioPlayerScreen>() {
     override val layoutId: Int? = null
     override val viewClass: Class<*>? = null
@@ -48,19 +41,12 @@ object AudioPlayerScreen : KScreen<AudioPlayerScreen>() {
         isDescendantOfA { withId(R.id.audio_media_switcher) }
         isDisplayed()
     }
-    val coverArt = KImageView { withId(R.id.cover) }
 
     // ======== Progress ========
     val timeline = KSeekBar { withId(R.id.timeline) }
     val currentTime = KTextView { withId(R.id.time) }
     val totalTime = KTextView { withId(R.id.length) }
 
-    // ======== Mini Player (Collapsed) ========
-    val miniPlayPauseButton = KImageView { withId(R.id.header_play_pause) }
-    val miniNextButton = KImageView { withId(R.id.header_next) }
-    val miniPreviousButton = KImageView { withId(R.id.header_previous) }
-    val miniProgressBar = KView { withId(R.id.progressBar) }
-    val miniTitle = KTextView { withId(R.id.header_title) }
 
     /**
      * A tap on a track row only starts playback and shows the collapsed mini player (title, time,

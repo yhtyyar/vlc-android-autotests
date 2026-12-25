@@ -24,7 +24,7 @@ object TestMediaProvider {
     private const val SUBDIR = "kaspresso_test_media"
     private const val DEVICE_DIR = "/sdcard/Download/$SUBDIR"
 
-    private const val VIDEO = "sample_video.mp4"
+    const val VIDEO = "sample_video.mp4"
 
     // Three distinct tracks: "next" needs somewhere to go, and the app offers shuffle only for more than
     // two queued tracks (PlaylistManager.canShuffle() = size > 2).

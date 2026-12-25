@@ -3,14 +3,13 @@ package org.videolan.vlc.kaspresso
 import android.app.Activity
 import android.os.Build
 import android.os.PowerManager
+import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.IdlingPolicies
-import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.rule.GrantPermissionRule
 import androidx.test.runner.AndroidJUnit4
-import androidx.test.uiautomator.Configurator
-import androidx.test.uiautomator.UiSelector
 import com.kaspersky.kaspresso.testcases.api.testcase.TestCase
+import com.kaspersky.kaspresso.testcases.core.testcontext.BaseTestContext
 import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Before
@@ -29,30 +28,20 @@ import org.videolan.vlc.kaspresso.utils.TestMetrics
 import org.videolan.vlc.util.TestCoroutineContextProvider
 
 /**
- * Базовый класс для всех Kaspresso UI-тестов VLC Android.
+ * Base class of every UI test: the state of the device and of the app before a test, and the cleanup after it.
  *
- * Философия:
- *  - Каждый тест начинается ЧЕЛОВЕЧЕСКИ: приложение может быть запущено через UI Automator
- *    (имитация того, как запускает приложение обычный пользователь)
- *  - Перед каждым тестом устройство настраивается:
- *      * Анимации выключены (в demoMode: яркость, show_touches, pointer_location, анимации 1.0)
- *      * Экран не гаснет (таймаут отключён)
- *  - После каждого теста устройство возвращается в исходное состояние
- *  - Медиабиблиотека запускается и ждёт завершения сканирования
- *  - Onboarding пропускается если он появился
+ *  - the permissions VLC asks for in its onboarding are granted, its update and "What's new" windows are off;
+ *  - the settings of the app are saved before the test and put back after it, so the order of tests does not matter;
+ *  - animations, touch marks and the long-press timeout are handled by [org.videolan.vlc.kaspresso.utils.DemoMode];
+ *  - a hang is reported by [MainLooperWatchdog], the cost of the test by [TestMetrics].
+ *
+ * A test starts on [startActivity].
  */
 @RunWith(AndroidJUnit4::class)
 abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
 
     companion object {
-        /** Пакет приложения VLC */
         const val VLC_PACKAGE = "org.videolan.vlc.debug"
-
-        /** Имя приложения в лаунчере */
-        const val VLC_APP_NAME = "VLC"
-
-        /** See [baseSetUp]: long enough for a click to settle, short enough not to stall on a busy screen. */
-        private const val UI_AUTOMATOR_IDLE_TIMEOUT_MS = 1_000L
 
         private fun buildPermissionList(): Array<String> {
             val permissions = mutableListOf("android.permission.READ_EXTERNAL_STORAGE")
@@ -86,20 +75,17 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
         }
     }
 
-    /** Разрешения — внешний rule */
     @get:Rule(order = 0)
     val storagePermissionGrant: GrantPermissionRule =
         GrantPermissionRule.grant(*buildPermissionList())
 
     /**
-     * Состояние приложения до запуска Activity:
-     *  - диалог обновления nightly build и шторка "What's new" отключены — на чистой
-     *    установке шторка "What's new in VLC 3.7" перекрывает главный экран при запуске
-     *    из лаунчера (найдено на CI-эмуляторе, AppLaunchTest);
-     *  - на Android 11+ VLC работает с доступом ко всем файлам (MANAGE_EXTERNAL_STORAGE),
-     *    его просит онбординг. Без него медиатека не видит файлы, скопированные тестом
-     *    через shell (scoped storage), и тесты воспроизведения пропускаются. Выдаём через
-     *    appops от shell — так же, как пользователь включает это в настройках.
+     * The state of the app before its activity starts:
+     *  - the "Auto update" question of the debug build and the "What's new" sheet are off: on a clean install the sheet
+     *    covered the main screen after a start from the launcher (seen on the CI emulator, AppLaunchTest);
+     *  - on Android 11+ VLC works with access to all files (MANAGE_EXTERNAL_STORAGE), which its onboarding asks for.
+     *    Without it the media library does not see the test files. The app-op is what the switch in the system settings
+     *    sets.
      */
     @get:Rule(order = 1)
     val appPreconditions = object : ExternalResource() {
@@ -118,9 +104,30 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
         override fun after() = settings.restore(context)
     }
 
-    /** The screen a test starts from. Override it to open another activity directly. */
+    /** The screen a test starts from; null when the test opens the app itself. */
+    protected open val startActivity: Class<out Activity>? = MainActivity::class.java
+
+    private var opened: ActivityScenario<out Activity>? = null
+
     @get:Rule(order = 2)
-    open val activityRule: ActivityScenarioRule<out Activity> = ActivityScenarioRule(MainActivity::class.java)
+    val activityUnderTest = object : ExternalResource() {
+        override fun before() = launchStartActivity()
+
+        override fun after() {
+            opened?.close()
+            opened = null
+        }
+    }
+
+    /** Closes the screen under test for good and opens a new one: what it shows now has been read from the storage. */
+    protected fun reopenStartActivity() {
+        opened?.close()
+        launchStartActivity()
+    }
+
+    private fun launchStartActivity() {
+        opened = startActivity?.let { ActivityScenario.launch(it) }
+    }
 
     /** ======== Common properties ======== */
 
@@ -140,30 +147,18 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
 
     @Before
     fun baseSetUp() {
-        // Таймауты для ожидания — щедрые, т.к. мы не гонимся за скоростью
         IdlingPolicies.setMasterPolicyTimeout(3, TimeUnit.MINUTES)
         IdlingPolicies.setIdlingResourceTimeout(3, TimeUnit.MINUTES)
-        // UiAutomator waits up to 10 s for an idle accessibility stream before every find and click. After a
-        // player session VLC keeps sending events, so each call ran into the full 10 s (run 50688121654: ~99 s
-        // inside ensureAppIsOpen of every audio test after the first). Espresso does the real synchronisation.
-        Configurator.getInstance().waitForIdleTimeout = UI_AUTOMATOR_IDLE_TIMEOUT_MS
 
-        // WakeLock чтобы экран не гас
         @Suppress("DEPRECATION")
         if (!wakeLock.isHeld) {
             wakeLock.acquire(15 * 60 * 1000L)
         }
+        device.uiDevice.executeShellCommand("settings put system screen_off_timeout 1800000")
 
-        // Запускаем медиабиблиотеку (фоновое сканирование медиа)
+        // Scans the storage in the background; the fixtures wait for the result they need.
         context.startMedialibrary(coroutineContextProvider = TestCoroutineContextProvider())
 
-        // Экран не гаснет
-        keepScreenOn()
-
-        // Пропускаем onboarding если он есть
-        skipOnboardingIfPresent()
-
-        // Хук для дочерних классов
         beforeTest()
         metrics.testBodyStarts()
     }
@@ -182,32 +177,12 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
         }
     }
 
-    /** ======== Device Setup / Visualization ======== */
-
-    /**
-     * Keeps the screen on. Animation scales, long-press timeout and the optional demo overlays are set
-     * (and restored) by [org.videolan.vlc.kaspresso.utils.DemoMode] from [KaspressoConfig] around each test.
-     */
-    private fun keepScreenOn() {
-        device.uiDevice.executeShellCommand("settings put system screen_off_timeout 1800000")
-    }
-
-    /** ======== Helper Methods ======== */
-
-    /**
-     * Пропускает onboarding wizard если он появился.
-     */
-    private fun skipOnboardingIfPresent() {
-        val skip = device.uiDevice.findObject(UiSelector().text("SKIP").className("android.widget.Button"))
-        if (skip != null && skip.exists() && skip.isEnabled) {
-            skip.click()
-            device.uiDevice.waitForIdle(3000)
-        }
-    }
-
-    /**
-     * Шаблонный метод. Дочерние классы могут переопределить для
-     * собственной подготовительной логики ПОСЛЕ настройки устройства.
-     */
+    /** For a base class of a group of tests: runs last in the setup, after the device and the app are ready. */
     protected open fun beforeTest() {}
+
+    /**
+     * `before { ... }` for a test that leaves nothing behind but settings, which the rules of this class put back.
+     * Kaspresso wants an `after` with every `before`, and an empty one in each test would look like a forgotten one.
+     */
+    protected fun prepare(actions: BaseTestContext.() -> Unit) = before(actions = actions).after { }
 }
