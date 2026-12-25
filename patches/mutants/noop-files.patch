@@ -1,0 +1,76 @@
+diff --git a/application/vlc-android/src/org/videolan/vlc/gui/browser/FilePickerFragment.kt b/application/vlc-android/src/org/videolan/vlc/gui/browser/FilePickerFragment.kt
+index c9bb882..0290a3b 100644
+--- a/application/vlc-android/src/org/videolan/vlc/gui/browser/FilePickerFragment.kt
++++ b/application/vlc-android/src/org/videolan/vlc/gui/browser/FilePickerFragment.kt
+@@ -113,7 +113,7 @@ class FilePickerFragment : FileBrowserFragment(), BrowserContainer<MediaLibraryI
+     private fun pickFile(mw: MediaWrapper) {
+         val i = Intent(Intent.ACTION_PICK)
+         i.putExtra(EXTRA_MRL, mw.location)
+-        requireActivity().setResult(Activity.RESULT_OK, i)
++        // MUTANT noop-files: requireActivity().setResult(Activity.RESULT_OK, i)
+         requireActivity().finish()
+     }
+ 
+diff --git a/application/vlc-android/src/org/videolan/vlc/gui/browser/MediaBrowserFragment.kt b/application/vlc-android/src/org/videolan/vlc/gui/browser/MediaBrowserFragment.kt
+index e1c0730..6e3a278 100644
+--- a/application/vlc-android/src/org/videolan/vlc/gui/browser/MediaBrowserFragment.kt
++++ b/application/vlc-android/src/org/videolan/vlc/gui/browser/MediaBrowserFragment.kt
+@@ -303,7 +303,7 @@ abstract class MediaBrowserFragment<T : SortableModel> : BaseFragment(), Filtera
+         }
+     }
+ 
+-    override fun filter(query: String) = viewModel.filter(query)
++    override fun filter(query: String) {} // MUTANT noop-files: viewModel.filter(query)
+ 
+     override fun restoreList() = viewModel.restore()
+ 
+diff --git a/application/vlc-android/src/org/videolan/vlc/gui/browser/StorageBrowserAdapter.kt b/application/vlc-android/src/org/videolan/vlc/gui/browser/StorageBrowserAdapter.kt
+index d050752..2b068f9 100644
+--- a/application/vlc-android/src/org/videolan/vlc/gui/browser/StorageBrowserAdapter.kt
++++ b/application/vlc-android/src/org/videolan/vlc/gui/browser/StorageBrowserAdapter.kt
+@@ -164,6 +164,6 @@ class StorageBrowserAdapter(browserContainer: BrowserContainer<MediaLibraryItem>
+     }
+ 
+     override fun checkBoxAction(v: View, mrl: String) {
+-        browserContainer.getStorageDelegate()?.checkBoxAction(v, mrl)
++        // MUTANT noop-files: browserContainer.getStorageDelegate()?.checkBoxAction(v, mrl)
+     }
+ }
+diff --git a/application/vlc-android/src/org/videolan/vlc/media/MediaUtils.kt b/application/vlc-android/src/org/videolan/vlc/media/MediaUtils.kt
+index c346c98..a9ddb88 100644
+--- a/application/vlc-android/src/org/videolan/vlc/media/MediaUtils.kt
++++ b/application/vlc-android/src/org/videolan/vlc/media/MediaUtils.kt
+@@ -117,7 +117,7 @@ object MediaUtils {
+         for (media in mw.tracks) {
+             val path = media.uri.path
+             val parentPath = FileUtils.getParent(path)
+-            if (FileUtils.deleteFile(media.uri)) parentPath?.let {
++            if (true) parentPath?.let { // MUTANT noop-files: FileUtils.deleteFile(media.uri)
+                 if (media.id > 0L && !foldersToReload.contains(it)) {
+                     foldersToReload.add(it)
+                 }
+diff --git a/application/vlc-android/src/org/videolan/vlc/repository/BrowserFavRepository.kt b/application/vlc-android/src/org/videolan/vlc/repository/BrowserFavRepository.kt
+index 961f0aa..e385e29 100644
+--- a/application/vlc-android/src/org/videolan/vlc/repository/BrowserFavRepository.kt
++++ b/application/vlc-android/src/org/videolan/vlc/repository/BrowserFavRepository.kt
+@@ -60,7 +60,7 @@ class BrowserFavRepository(private val browserFavDao: BrowserFavDao) {
+     }
+ 
+     suspend fun addLocalFavItem(uri: Uri, title: String, iconUrl: String? = null) = withContext(Dispatchers.IO) {
+-        browserFavDao.insert(BrowserFav(uri, TYPE_LOCAL_FAV, title, iconUrl))
++        // MUTANT noop-files: browserFavDao.insert(BrowserFav(uri, TYPE_LOCAL_FAV, title, iconUrl))
+     }
+ 
+     val networkFavorites by lazy {
+diff --git a/application/vlc-android/src/org/videolan/vlc/viewmodels/browser/BrowserModel.kt b/application/vlc-android/src/org/videolan/vlc/viewmodels/browser/BrowserModel.kt
+index 17defce..de6ab01 100644
+--- a/application/vlc-android/src/org/videolan/vlc/viewmodels/browser/BrowserModel.kt
++++ b/application/vlc-android/src/org/videolan/vlc/viewmodels/browser/BrowserModel.kt
+@@ -110,6 +110,7 @@ open class BrowserModel(
+ 
+     @MainThread
+     override fun sort(sort: Int) {
++        return // MUTANT noop-files
+         viewModelScope.launch {
+             this@BrowserModel.sort = sort
+             desc = if (sort == Medialibrary.SORT_DEFAULT) false else !desc

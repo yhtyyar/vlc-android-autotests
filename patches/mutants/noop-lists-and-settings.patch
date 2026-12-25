@@ -1,0 +1,67 @@
+diff --git a/application/vlc-android/src/org/videolan/vlc/gui/HeaderMediaListActivity.kt b/application/vlc-android/src/org/videolan/vlc/gui/HeaderMediaListActivity.kt
+index c950874..42e97fe 100644
+--- a/application/vlc-android/src/org/videolan/vlc/gui/HeaderMediaListActivity.kt
++++ b/application/vlc-android/src/org/videolan/vlc/gui/HeaderMediaListActivity.kt
+@@ -484,7 +484,7 @@ open class HeaderMediaListActivity : AudioPlayerContainerActivity(), IEventsHand
+ 
+     override fun onMove(oldPosition: Int, newPosition: Int) {
+         if (BuildConfig.DEBUG) Log.d(TAG, "Moving item from $oldPosition to $newPosition")
+-        (viewModel.playlist as Playlist).move(oldPosition, newPosition)
++        // MUTANT noop-lists-and-settings: (viewModel.playlist as Playlist).move(oldPosition, newPosition)
+ 
+     }
+ 
+@@ -632,7 +632,7 @@ open class HeaderMediaListActivity : AudioPlayerContainerActivity(), IEventsHand
+     }
+ 
+     override fun onClick(v: View) {
+-        MediaUtils.playTracks(this, viewModel.tracksProvider, 0)
++        // MUTANT noop-lists-and-settings: MediaUtils.playTracks(this, viewModel.tracksProvider, 0)
+     }
+ 
+     private fun removeFromPlaylist(list: List<MediaWrapper>, indexes: List<Int>) {
+diff --git a/application/vlc-android/src/org/videolan/vlc/gui/dialogs/SavePlaylistDialog.kt b/application/vlc-android/src/org/videolan/vlc/gui/dialogs/SavePlaylistDialog.kt
+index ffc4958..422c8ff 100644
+--- a/application/vlc-android/src/org/videolan/vlc/gui/dialogs/SavePlaylistDialog.kt
++++ b/application/vlc-android/src/org/videolan/vlc/gui/dialogs/SavePlaylistDialog.kt
+@@ -300,6 +300,7 @@ class SavePlaylistDialog : VLCBottomSheetDialogFragment(), View.OnClickListener,
+     }
+ 
+     private fun savePlaylist(playlist: Playlist, tracks: Array<MediaWrapper>, confirmed:Boolean = false) {
++        return // MUTANT noop-lists-and-settings
+         AppScope.launch(coroutineContextProvider.IO) {
+             if (tracks.isEmpty()) return@launch
+             val ids = LinkedList<Long>()
+diff --git a/application/vlc-android/src/org/videolan/vlc/gui/preferences/BasePreferenceFragment.kt b/application/vlc-android/src/org/videolan/vlc/gui/preferences/BasePreferenceFragment.kt
+index 30f5c2a..f8bb0ae 100644
+--- a/application/vlc-android/src/org/videolan/vlc/gui/preferences/BasePreferenceFragment.kt
++++ b/application/vlc-android/src/org/videolan/vlc/gui/preferences/BasePreferenceFragment.kt
+@@ -45,6 +45,15 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
+ 
+     override fun onCreatePreferences(bundle: Bundle?, s: String?) {
+         addPreferencesFromResource(getXml())
++        neverSave(preferenceScreen)
++    }
++
++    // MUTANT noop-lists-and-settings: a setting looks changed and is not saved
++    private fun neverSave(group: PreferenceGroup) {
++        for (i in 0 until group.preferenceCount) group.getPreference(i).let {
++            it.isPersistent = false
++            if (it is PreferenceGroup) neverSave(it)
++        }
+     }
+ 
+     override fun onCreate(savedInstanceState: Bundle?) {
+diff --git a/application/vlc-android/src/org/videolan/vlc/viewmodels/mobile/PlaylistsViewModel.kt b/application/vlc-android/src/org/videolan/vlc/viewmodels/mobile/PlaylistsViewModel.kt
+index 7497bd0..48440a3 100644
+--- a/application/vlc-android/src/org/videolan/vlc/viewmodels/mobile/PlaylistsViewModel.kt
++++ b/application/vlc-android/src/org/videolan/vlc/viewmodels/mobile/PlaylistsViewModel.kt
+@@ -44,7 +44,7 @@ class PlaylistsViewModel(context: Context, type: Playlist.Type) : MedialibraryVi
+     }
+ 
+     suspend fun rename(media: MediaLibraryItem, name: String) {
+-        withContext(Dispatchers.IO) { (media as? Playlist)?.setName(name) }
++        // MUTANT noop-lists-and-settings: withContext(Dispatchers.IO) { (media as? Playlist)?.setName(name) }
+         refresh()
+     }
+ 

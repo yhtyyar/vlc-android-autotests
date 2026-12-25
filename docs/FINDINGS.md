@@ -52,8 +52,17 @@ I have not looked for existing issues.
    on an emulator that draws slower than the display refreshes there is none. `EndlessRedraw` takes the second rule away
    from the button in all tests but TC-025.1.
 
+10. **The subtitle picker does not go back to the storages** (TC-021.4). Open the internal storage in the picker and press
+    Back: the same folder stays, with the path "Browser > Internal memory" above it. The next Back closes the window.
+    `FilePickerFragment.browseUp()` clears its own address and calls
+    `viewModel.refresh()`, but the address of the provider is a `val`: it reads the old folder again. Seen in run
+    51821125260.
+
 ## Observations about VLC for Android
 
+- **Refresh in the menu does nothing while the media library is scanning.** `MainActivity.forceRefresh()` starts with
+  `if (!mediaLibrary.isWorking)` and has no other branch: no message, and the item is not greyed out. TC-018.11 waits for
+  the end of the scan; without that a file added to the open folder did not appear (run 51821125260).
 - **The subtitle picker lists names without extensions.** `clip.srt` and `clip.ass` would both be "clip" there; the
   browser shows the whole name. A `.txt` file is offered as subtitles too, with the same icon (run 51795279193).
 - **Duplicate navigation ids.** `main.xml` contains both a `BottomNavigationView` and a
