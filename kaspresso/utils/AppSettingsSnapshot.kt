@@ -40,6 +40,7 @@ class AppSettingsSnapshot private constructor(private val values: Map<String, An
             "playback_history", "video_resume_playback", "audio_resume_playback", "app_theme", "set_locale",
             "enable_seek_buttons", "video_hud_timeout",
             "browser_show_only_multimedia", "browser_show_hidden_files", "BrowserModel", "BrowserModel_desc",
+            "PlaylistsProvider", "PlaylistsProvider_desc",
         )
 
         fun take(context: Context): AppSettingsSnapshot {

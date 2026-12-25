@@ -28,7 +28,7 @@ object TestMediaProvider {
 
     // Three distinct tracks: "next" needs somewhere to go, and the app offers shuffle only for more than
     // two queued tracks (PlaylistManager.canShuffle() = size > 2).
-    private val AUDIO = listOf("sample_audio.mp3", "sample_audio_2.mp3", "sample_audio_3.mp3")
+    val AUDIO = listOf("sample_audio.mp3", "sample_audio_2.mp3", "sample_audio_3.mp3")
 
     /** Makes the sample video available in the media library; does nothing when it is already indexed. */
     fun ensureVideo(test: BaseTestContext) = ensure(test, listOf(VIDEO)) { videoIndexed(it) }
