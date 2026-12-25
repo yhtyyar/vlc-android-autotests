@@ -195,7 +195,7 @@ been through a full run yet. On the commit before it one of two runs was red (20
 late for a 20 s wait, see the font cache entry in `docs/FINDINGS.md`. Two green runs are not a flakiness statistic. The
 main suite has a 45 minute limit in `scripts/ci_emulator_tests.sh`.
 
-Artifacts of every run (`emulator-test-results`, 14 days): JUnit XML, the Gradle HTML report, full logcat, and
+Artifacts of every run (`emulator-test-results-<part>`, 14 days): JUnit XML, the Gradle HTML report, full logcat, and
 Kaspresso's per-test screenshots (each step and the failure point), video and view-hierarchy dumps. The job
 summary has a pass/fail/skip table.
 

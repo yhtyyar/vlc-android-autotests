@@ -35,7 +35,22 @@ ADB_SERVER_SHA256=3a83b92e87b476f52aae10a5ff485654866146a0ba4c5c670f42c6f35ade62
 # The TV tests live in a subpackage and would run on the phone too; they have their own script.
 FILTER=("$ARG.package=$PKG" "$ARG.notPackage=$PKG.tests.tv")
 case "$SUITE" in
-    regression) LIMIT=45m ;;
+    regression)
+        LIMIT=45m
+        # One emulator needs over an hour for all of it, so CI runs the parts next to each other (emulator.yml).
+        # "core" is everything that is not named here: a new package of tests cannot be left out of the regression.
+        case "${PART:-all}" in
+            all) ;;
+            core) FILTER=("$ARG.package=$PKG" "$ARG.notPackage=$PKG.tests.tv,$PKG.tests.browser,$PKG.tests.playlists,$PKG.tests.settings") ;;
+            browser) FILTER=("$ARG.package=$PKG.tests.browser") ;;
+            lists-and-settings) FILTER=("$ARG.package=$PKG.tests.playlists,$PKG.tests.settings") ;;
+            *)
+                echo "::error::unknown PART '$PART' of the regression" >&2
+                exit 2
+                ;;
+        esac
+        [[ "${PART:-all}" == all ]] || SUITE="regression, part $PART"
+        ;;
     smoke)
         LIMIT=20m
         FILTER+=("$ARG.annotation=$SMOKE")

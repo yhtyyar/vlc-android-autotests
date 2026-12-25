@@ -292,6 +292,10 @@ def build(out, sources, allowlist):
     rows, junit_device, suites, suite_wall = read_junit(out)
     logcat = out / "logcat.txt"
     log = read_logcat(logcat) if logcat.is_file() and logcat.stat().st_size else None
+    if log and any(r["result"] == "no result" for r in rows):
+        # Gradle writes the XML at the end, so a killed run has none; the tests that did finish are in the logcat.
+        rows += [{"test": name, "seconds": round(m.get("wall_ms", 0) / 1000, 1), "result": m.get("result", "no result"),
+                  "note": "from the logcat"} for name, m in log["metrics"].items()]
     ids = test_ids(sources)
     for r in rows:
         r["id"] = ids.get(r["test"], DASH)

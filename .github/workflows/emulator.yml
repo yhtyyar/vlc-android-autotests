@@ -38,7 +38,13 @@ env:
 
 jobs:
   emulator:
-    name: Kaspresso suite on emulator
+    name: Kaspresso suite on emulator (${{ matrix.part }})
+    strategy:
+      # Every part has its own report; a failure in one says nothing about the others.
+      fail-fast: false
+      matrix:
+        # The regression is split into parts, see PART in scripts/ci_emulator_tests.sh. Everything else is one job.
+        part: ${{ fromJSON((inputs.suite || 'regression') == 'regression' && !inputs.test_class && '["core","browser","lists-and-settings"]' || '["all"]') }}
     # Pinned: ubuntu-latest moved to 26.04; KVM and the emulator are verified on 24.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 75
@@ -130,6 +136,7 @@ jobs:
         env:
           # A push has no inputs: main always gets the full regression.
           SUITE: ${{ inputs.suite || 'regression' }}
+          PART: ${{ matrix.part }}
           TEST_CLASS: ${{ inputs.test_class }}
           MUTANT: ${{ inputs.mutant }}
           ADB_SERVER: 'true'
@@ -138,7 +145,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: emulator-test-results
+          name: emulator-test-results-${{ matrix.part }}
           path: ci-artifacts/
           if-no-files-found: warn
           retention-days: 14

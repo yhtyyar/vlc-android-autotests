@@ -137,6 +137,17 @@ class Results(Case):
         self.assertEqual(code, 1)
         self.assertIn("killed by time limit", text)
 
+    def test_killed_run_reports_the_tests_that_finished(self):
+        (self.out / "main" / "junit" / "TEST-a.xml").unlink()
+        (self.out / "main" / "exit-code").write_text("124\n")
+        metrics = [{"test": "PlayerTest.plays", "result": "passed", "wall_ms": 30500},
+                   {"test": "PlayerTest.pauses", "result": "failed", "wall_ms": 10000}]
+        code, report, text, _ = self.run_main(test_run(metrics=metrics), "--fail-on", "empty")
+        self.assertEqual(code, 0)  # the script fails the job by the exit code of the suite
+        self.assertEqual(report["totals"], {"passed": 1, "failed": 1, "skipped": 0})
+        self.assertIn("killed by time limit", text)
+        self.assertIn("| TC-003.1 | PlayerTest.plays | 30 s | passed | from the logcat |", text)
+
 
 class Events(Case):
     def test_java_crash(self):
