@@ -32,6 +32,10 @@ concurrency:
   group: emulator-${{ github.ref }}-${{ inputs.suite }}-${{ inputs.test_class }}-${{ inputs.mutant }}
   cancel-in-progress: true
 
+# The jobs only read the repository; the job that publishes the report asks for more itself.
+permissions:
+  contents: read
+
 env:
   API_LEVEL: 30
   EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -camera-front none
@@ -149,3 +153,37 @@ jobs:
           path: ci-artifacts/
           if-no-files-found: warn
           retention-days: 14
+
+  publish-report:
+    name: Publish the Allure report
+    needs: emulator
+    # Only a full regression of main is published: a single class, the smoke set or a mutation run would replace the
+    # report of the whole suite with a partial one. A red run is published too, the report is where its cause is.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (inputs.suite || 'regression') == 'regression' && !inputs.test_class && !inputs.mutant }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    # The phone and the TV workflow write to the same branch.
+    concurrency:
+      group: publish-report
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: emulator-test-results-*
+          path: artifacts
+
+      - name: Fetch the published reports for their history
+        run: git clone --quiet --depth 1 --branch gh-pages "https://github.com/${{ github.repository }}.git" site || mkdir site
+
+      - name: Build the report of all parts
+        run: scripts/build_pages.sh phone artifacts site public
+
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: public
+          commit_message: Phone report of run ${{ github.run_number }}

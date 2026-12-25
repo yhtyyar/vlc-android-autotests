@@ -17,6 +17,10 @@ concurrency:
   group: emulator-tv-${{ github.ref }}
   cancel-in-progress: true
 
+# The jobs only read the repository; the job that publishes the report asks for more itself.
+permissions:
+  contents: read
+
 env:
   # Android TV system images are published as x86 up to API 30; x86_64 is a phone-only arch there, and
   # asking for it is how this workflow fails with "package not found" rather than with a red test.
@@ -89,3 +93,36 @@ jobs:
           path: ci-artifacts-tv/
           if-no-files-found: warn
           retention-days: 14
+
+  publish-report:
+    name: Publish the Allure report
+    needs: emulator-tv
+    # Only a run of main is published. A red run is published too, the report is where its cause is.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    # The phone and the TV workflow write to the same branch.
+    concurrency:
+      group: publish-report
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator-tv-test-results
+          path: artifacts
+
+      - name: Fetch the published reports for their history
+        run: git clone --quiet --depth 1 --branch gh-pages "https://github.com/${{ github.repository }}.git" site || mkdir site
+
+      - name: Build the report
+        run: scripts/build_pages.sh tv artifacts site public
+
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: public
+          commit_message: Android TV report of run ${{ github.run_number }}
