@@ -6,6 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   compile:
     name: Compile androidTest sources
@@ -21,6 +24,10 @@ jobs:
 
       - name: Unit tests of the CI scripts
         run: python3 -m unittest discover -s scripts/tests
+
+      # README.md and docs/TEST_CASES.md list the tests; they are generated, so they cannot fall behind the code.
+      - name: The list of test cases matches the tests
+        run: python3 scripts/test_catalog.py --check
 
       - uses: actions/setup-java@v5
         with:
