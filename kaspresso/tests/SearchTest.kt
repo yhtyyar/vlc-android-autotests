@@ -52,11 +52,11 @@ class SearchTest : KaspressoUITest() {
         }
 
         step("Close the search: the library is back") {
-            // The first Back takes the keyboard, so it is closed first.
             MainScreen {
-                closeSoftKeyboard()
+                // The field keeps the first Back for itself: it gives up the focus and the keyboard. The second one closes it.
                 pressBack()
-                searchButton.isDisplayed()
+                pressBack()
+                searchField.doesNotExist()
                 videoCard(TestMediaProvider.VIDEO_TITLE).isDisplayed()
             }
         }
