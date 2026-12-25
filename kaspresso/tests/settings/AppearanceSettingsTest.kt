@@ -128,7 +128,7 @@ class AppearanceSettingsTest : KaspressoUITest() {
         }
     }
 
-    private fun TestContext<*>.chooseTheme(value: String) {
+    private fun TestContext<Unit>.chooseTheme(value: String) {
         scenario(OpenSettingsSection(SettingsSection.INTERFACE))
         step("Choose \"${themeName(value)}\" and put the restart off") {
             SettingsScreen.row(R.string.daynight_title).click()
