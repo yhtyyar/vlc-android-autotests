@@ -28,6 +28,9 @@ object BrowserFixture {
     const val VIDEO = "clip.mp4"
     const val UNKNOWN_FILE = "notes.txt"
 
+    /** Not in the folder until a test asks for it with [addSubtitles]. */
+    const val SUBTITLES = "clip.srt"
+
     /**
      * In this order for a person; "10" comes first when the names are compared as plain text. VLC compares a number by
      * its value only at the start of a name: "track 10" does stand before "track 2" (docs/FINDINGS.md).
@@ -38,7 +41,7 @@ object BrowserFixture {
     /** Inside [FOLDER]. */
     const val NESTED_TRACK = "live.mp3"
 
-    private val root get() = File(Environment.getExternalStorageDirectory(), "$PARENT/$ROOT")
+    val root get() = File(Environment.getExternalStorageDirectory(), "$PARENT/$ROOT")
 
     fun file(name: String) = File(root, name)
 
@@ -50,6 +53,8 @@ object BrowserFixture {
         copyAsset("sample_video.mp4", file(VIDEO))
         listOf(TRACK_2, TRACK_10, "$FOLDER/$NESTED_TRACK").forEach { copyAsset("sample_audio.mp3", file(it)) }
     }
+
+    fun addSubtitles() = file(SUBTITLES).writeText("1\n00:00:00,000 --> 00:00:02,000\nHello\n")
 
     fun delete() {
         root.deleteRecursively()

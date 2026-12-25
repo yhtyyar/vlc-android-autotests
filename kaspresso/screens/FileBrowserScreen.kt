@@ -23,8 +23,13 @@ object FileBrowserScreen : KScreen<FileBrowserScreen>() {
 
     val emptyText = KTextView { withId(R.id.emptyTextView); isDisplayed() }
 
-    /** Star in the toolbar of an open folder; its description says what the next tap will do. */
+    /** Star in the toolbar of an open folder. */
     val favoriteButton = KView { withId(R.id.ml_menu_save) }
+
+    /** The description of the star says what the next tap will do, and so whether the folder is a favorite now. */
+    fun assertFolderIsFavorite(favorite: Boolean) = favoriteButton.matches {
+        withContentDescription(if (favorite) R.string.favorites_remove else R.string.favorites_add)
+    }
 
     fun assertTitle(title: String) = MainScreen.toolbar.hasDescendant { withText(title) }
 

@@ -14,6 +14,7 @@ import org.hamcrest.Matchers.anyOf
 import org.hamcrest.Matchers.startsWith
 import org.hamcrest.TypeSafeMatcher
 import org.videolan.vlc.R
+import org.videolan.vlc.gui.helpers.ThreeStatesCheckbox
 
 /*
  * The only place in the suite that builds Hamcrest matchers by hand. Everything a Kakao ViewBuilder can
@@ -52,6 +53,18 @@ fun hasAnyId(@IdRes vararg ids: Int): Matcher<View> = anyOf(ids.map { withId(it)
 fun isAudioTrackRow(fileName: String): Matcher<View> {
     val spoken = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.talkback_audio_track, fileName)
     return withContentDescription(startsWith("$spoken,"))
+}
+
+/**
+ * Matches the tick of a folder in one of its states: [ThreeStatesCheckbox.STATE_CHECKED], `STATE_PARTIAL` (something
+ * inside is scanned) or `STATE_UNCHECKED`. The view keeps the state apart from `isChecked`, which can say the opposite.
+ */
+fun hasTickState(state: Int): Matcher<View> = object : TypeSafeMatcher<View>(View::class.java) {
+    override fun matchesSafely(view: View): Boolean = (view as? ThreeStatesCheckbox)?.state == state
+
+    override fun describeTo(description: Description) {
+        description.appendText("a ThreeStatesCheckbox in the state $state")
+    }
 }
 
 /**

@@ -1,0 +1,101 @@
+package org.videolan.vlc.kaspresso.tests.browser
+
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import androidx.test.core.app.ActivityScenario
+import com.kaspersky.kaspresso.testcases.core.testcontext.TestContext
+import io.qameta.allure.kotlin.Description
+import io.qameta.allure.kotlin.Epic
+import io.qameta.allure.kotlin.Feature
+import io.qameta.allure.kotlin.Severity
+import io.qameta.allure.kotlin.SeverityLevel
+import io.qameta.allure.kotlin.Story
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.videolan.vlc.R
+import org.videolan.vlc.gui.browser.EXTRA_MRL
+import org.videolan.vlc.gui.browser.FilePickerActivity
+import org.videolan.vlc.kaspresso.KaspressoUITest
+import org.videolan.vlc.kaspresso.screens.FileBrowserScreen
+import org.videolan.vlc.kaspresso.utils.BrowserFixture
+import org.videolan.vlc.kaspresso.utils.BrowserFixture.EMPTY_FOLDER
+import org.videolan.vlc.kaspresso.utils.BrowserFixture.FOLDER
+import org.videolan.vlc.kaspresso.utils.BrowserFixture.PARENT
+import org.videolan.vlc.kaspresso.utils.BrowserFixture.ROOT
+import org.videolan.vlc.kaspresso.utils.BrowserFixture.SUBTITLES
+import org.videolan.vlc.kaspresso.utils.pressSystemBack
+
+/**
+ * TC-021: the window the player picks a subtitle file with. `FilePickerFragmentUITest` of VLC opens two folders and counts
+ * three rows in the second one; here the result the player gets back is checked, as well as what is offered.
+ */
+@Epic("VLC Android")
+@Feature("File picker")
+class FilePickerTest : KaspressoUITest() {
+
+    /** Opened for a result, as the player does it, see [pickerTest]. */
+    override val startActivity: Class<out Activity>? = null
+
+    private lateinit var picker: ActivityScenario<FilePickerActivity>
+
+    private val storage get() = context.getString(R.string.internal_memory)
+
+    private fun pickerTest() = before {
+        BrowserFixture.create()
+        BrowserFixture.addSubtitles()
+        BrowserFixture.resetDisplaySettings(context, showHidden = false)
+        picker = ActivityScenario.launchActivityForResult(Intent(context, FilePickerActivity::class.java))
+    }.after {
+        picker.close()
+        BrowserFixture.delete()
+    }
+
+    @Test
+    @Story("Subtitles from a file")
+    @Severity(SeverityLevel.CRITICAL)
+    @Description("TC-021.1: Only folders and subtitles are offered, and the player gets the file that was tapped")
+    fun pickingAFile() = pickerTest().run {
+        openFolder()
+        step("The video, the tracks and the text file are not offered") {
+            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, SUBTITLES)
+            device.screenshots.take("picker_folders_and_subtitles")
+        }
+        step("Tap the subtitles: the window closes and returns the file") {
+            FileBrowserScreen.row(SUBTITLES).click()
+            val result = picker.result
+            assertEquals(Activity.RESULT_OK, result.resultCode)
+            assertEquals(
+                Uri.fromFile(BrowserFixture.file(SUBTITLES)).toString(),
+                result.resultData.getStringExtra(EXTRA_MRL)
+            )
+        }
+    }
+
+    @Test
+    @Story("Subtitles from a file")
+    @Severity(SeverityLevel.NORMAL)
+    @Description("TC-021.2: A folder without subtitles says so; Back goes up to the storages and then closes without a result")
+    fun leavingWithoutAFile() = pickerTest().run {
+        openFolder()
+        step("There is only a track in \"$FOLDER\"") {
+            FileBrowserScreen.row(FOLDER).click()
+            FileBrowserScreen.emptyText.hasText(R.string.no_subs_found)
+            device.screenshots.take("picker_no_subtitles")
+        }
+        listOf(SUBTITLES, ROOT, PARENT, storage).forEach { row ->
+            step("Back: one level up, where \"$row\" is") {
+                pressSystemBack()
+                FileBrowserScreen.row(row).isDisplayed()
+            }
+        }
+        step("One more Back closes the window, nothing is picked") {
+            pressSystemBack()
+            assertEquals(Activity.RESULT_CANCELED, picker.result.resultCode)
+        }
+    }
+
+    private fun TestContext<Unit>.openFolder() = step("Go to the folder with the subtitles") {
+        listOf(storage, PARENT, ROOT).forEach { FileBrowserScreen.row(it).click() }
+    }
+}

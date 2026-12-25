@@ -36,6 +36,10 @@ object TestMediaProvider {
     /** Makes the sample tracks available in the media library; does nothing when they are already indexed. */
     fun ensureAudio(test: BaseTestContext) = ensure(test, AUDIO) { audioIndexed(it) }
 
+    /** Whether the media library lists the sample tracks right now: all of them, or not a single one. */
+    fun hasAudio() = AUDIO.all { audioIndexed(it) }
+    fun hasNoAudio() = AUDIO.none { audioIndexed(it) }
+
     private fun videoIndexed(fileName: String) = Medialibrary.getInstance()
         .getPagedVideos(Medialibrary.SORT_DEFAULT, false, true, false, 500, 0)
         .any { it.uri.toString().endsWith("/$fileName") }
