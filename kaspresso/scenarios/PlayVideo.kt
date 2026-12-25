@@ -1,6 +1,5 @@
 package org.videolan.vlc.kaspresso.scenarios
 
-import androidx.test.uiautomator.Until
 import com.kaspersky.kaspresso.testcases.api.scenario.Scenario
 import com.kaspersky.kaspresso.testcases.core.testcontext.TestContext
 import org.videolan.vlc.kaspresso.screens.MainScreen
@@ -8,6 +7,7 @@ import org.videolan.vlc.kaspresso.screens.PlayerScreen
 import org.videolan.vlc.kaspresso.utils.awaitPlayback
 import org.videolan.vlc.kaspresso.utils.dismissTransientDialogsIfPresent
 import org.videolan.vlc.kaspresso.utils.ensureAppIsOpen
+import org.videolan.vlc.kaspresso.utils.isShownAfterTap
 
 /** From any state: the video [name] is started from the Video tab and plays full screen. */
 class PlayVideo(private val name: String) : Scenario() {
@@ -36,13 +36,9 @@ class ShowVideoControls : Scenario() {
 
     override val steps: TestContext<Unit>.() -> Unit = {
         step("Show the video controls") {
-            val shown = Until.hasObject(PlayerScreen.playButtonInAnyWindow)
             flakySafely(timeoutMs = 10_000) {
-                with(device.uiDevice) {
-                    if (!wait(shown, 1_500)) {
-                        click(displayWidth / 2, displayHeight / 2)
-                        if (!wait(shown, 1_500)) throw AssertionError("The video HUD did not appear after a tap")
-                    }
+                if (!isShownAfterTap(PlayerScreen.playButtonInAnyWindow)) {
+                    throw AssertionError("The video HUD did not appear after a tap")
                 }
             }
             PlayerScreen.playPauseButton.isVisible()

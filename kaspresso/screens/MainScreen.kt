@@ -53,6 +53,11 @@ object MainScreen : KScreen<MainScreen>() {
         emptyChildWith { withDescendant { containsText(name) } }.click()
     }
 
+    val audioList = KRecyclerView(
+        builder = { withId(R.id.audio_list); isDisplayed() },
+        itemTypeBuilder = {}
+    )
+
     /** The Audio tab opens on ARTISTS (cards without file names); the files are listed on this sub-tab. */
     val tracksSubTab = KView {
         withText(R.string.tracks)

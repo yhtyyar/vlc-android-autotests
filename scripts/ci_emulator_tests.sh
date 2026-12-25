@@ -5,6 +5,8 @@
 #
 # Usage: scripts/ci_emulator_tests.sh
 # Input: SUITE=regression (default, every phone test) or smoke (tests annotated with @Smoke),
+#        ADB_SERVER=true to run the tests that are driven from the host as well (a phone call, losing the network): starts
+#        Kaspresso's adbserver-desktop.jar and a live stream (scripts/live_stream.py). Without it they are skipped.
 #        TEST_CLASS=<class>[,<class>...] to run only these classes, fully qualified, instead of the suite filter.
 # Output: ./ci-artifacts (JUnit XML, Gradle HTML report, logcat, Kaspresso screenshots / video / view dumps from the
 #         device, the run report of scripts/run_report.py in report/).
@@ -24,6 +26,10 @@ ARG="-Pandroid.testInstrumentationRunnerArguments"
 SUITE="${SUITE:-regression}"
 TEST_CLASS="${TEST_CLASS:-}"
 SMOKE="$PKG.suites.Smoke"
+MEDIA="$UP/application/app/src/androidTest/assets/media"
+STREAM_PORT=8089
+ADB_SERVER_URL="https://raw.githubusercontent.com/KasperskyLab/Kaspresso/1.6.1/artifacts/adbserver-desktop.jar"
+ADB_SERVER_SHA256=3a83b92e87b476f52aae10a5ff485654866146a0ba4c5c670f42c6f35ade620d
 
 # The TV tests live in a subpackage and would run on the phone too; they have their own script.
 FILTER=("$ARG.package=$PKG" "$ARG.notPackage=$PKG.tests.tv")
@@ -65,6 +71,24 @@ adb shell settings put global hide_error_dialogs 1 || true
     echo "api level: $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
     echo "product: $(adb shell getprop ro.product.name | tr -d '\r')"
 } > "$OUT/device.txt" 2>&1
+
+# Host side of the tests that need one. The jar is part of the Kaspresso release the tests are built with; it can run any
+# adb command, so it is checked against a known hash and only started on request.
+HOST_PIDS=()
+if [[ "${ADB_SERVER:-}" == true ]]; then
+    JAR="$ROOT/.ci/adbserver-desktop.jar"
+    mkdir -p "$ROOT/.ci"
+    if curl -sfL --retry 3 -o "$JAR" "$ADB_SERVER_URL" && echo "$ADB_SERVER_SHA256  $JAR" | sha256sum -c --quiet -; then
+        java -jar "$JAR" > "$OUT/adb-server.txt" 2>&1 &
+        HOST_PIDS+=($!)
+        python3 "$ROOT/scripts/live_stream.py" "$MEDIA/sample_audio.mp3" --port "$STREAM_PORT" > "$OUT/live-stream.txt" 2>&1 &
+        HOST_PIDS+=($!)
+        FILTER+=("$ARG.adbServer=true" "$ARG.streamUrl=http://10.0.2.2:$STREAM_PORT/live.mp3")
+    else
+        echo "::error::ADB_SERVER=true, but adbserver-desktop.jar was not downloaded or has another hash" >&2
+        exit 2
+    fi
+fi
 
 adb logcat -c || true
 adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
@@ -133,7 +157,7 @@ MAIN_RC=$?
 # Allure results (screenshots, view dumps and the logcat of every test are attached to them) and the videos.
 "$ROOT/scripts/pull_device_artifacts.sh" "$OUT"
 
-kill "$LOGCAT_PID" 2>/dev/null || true
+kill "$LOGCAT_PID" "${HOST_PIDS[@]}" 2>/dev/null || true
 grep -a "MainLooperWatchdog" "$OUT/logcat.txt" > "$OUT/main-looper-watchdog.txt" 2>/dev/null || true
 [[ -s "$OUT/main-looper-watchdog.txt" ]] || rm -f "$OUT/main-looper-watchdog.txt"
 # A green suite can hide a crash or an ANR of the app, so they fail the run. Not in a mutation run, which is red anyway.

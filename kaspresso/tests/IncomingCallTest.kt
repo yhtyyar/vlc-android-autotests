@@ -13,12 +13,13 @@ import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.scenarios.PlayAudioTrack
 import org.videolan.vlc.kaspresso.screens.AudioPlayerScreen
 import org.videolan.vlc.kaspresso.utils.AdbServerSupport
+import org.videolan.vlc.kaspresso.utils.PlaybackMark
 import org.videolan.vlc.kaspresso.utils.PlaybackProbe
 import org.videolan.vlc.kaspresso.utils.TestMediaProvider
 import org.videolan.vlc.kaspresso.utils.awaitPlayback
-import org.videolan.vlc.kaspresso.utils.PlaybackMark
 import org.videolan.vlc.kaspresso.utils.awaitPlayingOnFrom
 import org.videolan.vlc.kaspresso.utils.markPlayback
+import org.videolan.vlc.kaspresso.utils.packageInFront
 
 /**
  * TC-012: a call comes in over the player, and the player comes back when the call is over.
@@ -82,7 +83,7 @@ class IncomingCallTest : KaspressoUITest() {
 
             step("VLC is in front with its player on screen") {
                 flakySafely(timeoutMs = 20_000) {
-                    assertEquals("VLC is not the app in front", VLC_PACKAGE, device.uiDevice.currentPackageName)
+                    assertEquals("VLC is not the app in front", VLC_PACKAGE, packageInFront())
                 }
                 AudioPlayerScreen.playerContainer.isDisplayed()
                 device.screenshots.take("call_over_player_back")

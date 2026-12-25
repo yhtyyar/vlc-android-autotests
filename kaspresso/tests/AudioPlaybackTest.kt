@@ -23,6 +23,7 @@ import org.videolan.vlc.kaspresso.utils.PlaybackProbe
 import org.videolan.vlc.kaspresso.utils.TestMediaProvider
 import org.videolan.vlc.kaspresso.utils.awaitPlayback
 import org.videolan.vlc.kaspresso.utils.awaitTrackPlaying
+import org.videolan.vlc.kaspresso.utils.pressSystemBack
 
 /**
  * TC-004: audio player controls.
@@ -285,7 +286,7 @@ class AudioPlaybackTest : KaspressoUITest() {
         scenario(PlayAudioTrack(FIRST))
 
         step("Back: the full player is gone, the list is shown, the track keeps playing") {
-            device.uiDevice.pressBack()
+            pressSystemBack()
             AudioPlayerScreen.playPauseButton.isNotDisplayed()
             MainScreen {
                 audioList.isVisible()

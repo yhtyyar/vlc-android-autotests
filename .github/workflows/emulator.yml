@@ -132,6 +132,7 @@ jobs:
           SUITE: ${{ inputs.suite || 'regression' }}
           TEST_CLASS: ${{ inputs.test_class }}
           MUTANT: ${{ inputs.mutant }}
+          ADB_SERVER: 'true'
 
       - name: Upload test results, logcat and device artifacts
         if: always()

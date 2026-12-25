@@ -1,7 +1,6 @@
 package org.videolan.vlc.kaspresso.tests
 
 import android.content.res.Configuration
-import com.kaspersky.kaspresso.device.exploit.Exploit
 import com.kaspersky.kaspresso.testcases.core.testcontext.BaseTestContext
 import com.kaspersky.kaspresso.testcases.core.testcontext.TestContext
 import io.qameta.allure.kotlin.Description
@@ -17,11 +16,13 @@ import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.scenarios.PlayAudioTrack
 import org.videolan.vlc.kaspresso.screens.AudioPlayerScreen
 import org.videolan.vlc.kaspresso.utils.AdbServerSupport
+import org.videolan.vlc.kaspresso.utils.PlaybackMark
 import org.videolan.vlc.kaspresso.utils.PlaybackProbe
 import org.videolan.vlc.kaspresso.utils.TestMediaProvider
-import org.videolan.vlc.kaspresso.utils.PlaybackMark
 import org.videolan.vlc.kaspresso.utils.awaitPlayingOnFrom
 import org.videolan.vlc.kaspresso.utils.markPlayback
+import org.videolan.vlc.kaspresso.utils.releaseRotation
+import org.videolan.vlc.kaspresso.utils.turnScreen
 
 /**
  * TC-010: the screen is turned while a track plays, and turned back.
@@ -67,14 +68,14 @@ class ScreenRotationTest : KaspressoUITest() {
 
         step("Turn the screen while the track plays") {
             val mark = markPlayback(TRACK)
-            turnScreen()
+            turnScreenAround()
             device.screenshots.take("rotation_turned")
             assertThePlayerKeptPlaying(mark)
         }
 
         step("Turn the screen back") {
             val mark = markPlayback(TRACK, atMs = 240_000)
-            turnScreen()
+            turnScreenAround()
             device.screenshots.take("rotation_turned_back")
             assertThePlayerKeptPlaying(mark)
         }
@@ -89,19 +90,9 @@ class ScreenRotationTest : KaspressoUITest() {
     }
 
     /** Turns the screen away from the orientation it is in, and waits until the app is laid out in the other one. */
-    @Suppress("DEPRECATION") // UiDevice.setOrientationLeft/Natural: deprecated in UiAutomator 2.3, present in 2.2 too
-    private fun BaseTestContext.turnScreen() {
+    private fun BaseTestContext.turnScreenAround() {
         val before = appOrientation()
-        val toLandscape = before == Configuration.ORIENTATION_PORTRAIT
-        if (AdbServerSupport.declared) {
-            // user_rotation is ignored while the system turns the screen by the sensor.
-            device.exploit.setAutoRotationEnabled(false)
-            device.exploit.setOrientation(
-                if (toLandscape) Exploit.DeviceOrientation.Landscape else Exploit.DeviceOrientation.Portrait
-            )
-        } else {
-            if (toLandscape) device.uiDevice.setOrientationLeft() else device.uiDevice.setOrientationNatural()
-        }
+        turnScreen(toLandscape = before == Configuration.ORIENTATION_PORTRAIT)
         flakySafely {
             val now = appOrientation()
             assertTrue("the app is still laid out in orientation $before", now != before)
@@ -113,17 +104,5 @@ class ScreenRotationTest : KaspressoUITest() {
         val snap = awaitPlayingOnFrom(mark)
         assertEquals("turning the screen must not change the queue", 1, snap.queue)
         AudioPlayerScreen.playerContainer.isDisplayed()
-    }
-
-    /** Natural orientation and the rotation back under the system's control, for the tests that run after. */
-    @Suppress("DEPRECATION") // see turnScreen
-    private fun BaseTestContext.releaseRotation() {
-        if (AdbServerSupport.declared) {
-            device.exploit.setOrientation(Exploit.DeviceOrientation.Portrait)
-            device.exploit.setAutoRotationEnabled(true)
-        } else {
-            device.uiDevice.setOrientationNatural()
-            device.uiDevice.unfreezeRotation()
-        }
     }
 }

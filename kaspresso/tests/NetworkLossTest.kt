@@ -1,7 +1,7 @@
 package org.videolan.vlc.kaspresso.tests
 
+import android.net.ConnectivityManager
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.By
 import com.kaspersky.kaspresso.testcases.core.testcontext.BaseTestContext
 import com.kaspersky.kaspresso.testcases.core.testcontext.TestContext
 import io.qameta.allure.kotlin.Description
@@ -19,29 +19,26 @@ import org.videolan.vlc.kaspresso.utils.AdbServerSupport
 import org.videolan.vlc.kaspresso.utils.PlaybackProbe
 import org.videolan.vlc.kaspresso.utils.awaitPlayback
 import org.videolan.vlc.kaspresso.utils.ensureAppIsOpen
+import org.videolan.vlc.kaspresso.utils.isOnScreen
+import org.videolan.vlc.kaspresso.utils.pressSystemBack
 
 /**
- * TC-011: a network stream loses the network while it plays, and is played again once the network is back.
+ * TC-011: a live stream loses the network while it plays, and is played again once the network is back.
  *
- * This is what `device.network` is for: Kaspresso switches Wi-Fi and mobile data of the device under test, so
- * the app meets a real loss of connectivity instead of a mocked one. Two things the test needs and cannot
- * create by itself:
- *  - Kaspresso's host-side ADB server ([AdbServerSupport]). `device.network` sends `svc wifi|data` through it;
- *    the in-app shortcut (`WifiManager.setWifiEnabled`) does nothing for an app targeting API 29 or later, and
- *    VLC targets 36, so without the daemon Kaspresso would fall back to driving the system Settings UI.
- *  - A reachable stream. The default is VideoLAN's own public test file; pass another one with
- *    `-e streamUrl <url>`. The rest of the suite plays only locally generated fixtures (scripts/gen_media.sh),
- *    this single test does not, which is the other reason it is opt-in.
+ * `device.network` switches Wi-Fi and mobile data of the device, so the app meets a real loss of connectivity and not a
+ * mocked one. The command goes through Kaspresso's ADB server on the host ([AdbServerSupport]): an app that targets
+ * API 29 or later cannot switch Wi-Fi itself.
  *
- * Without `-e adbServer true` the test is skipped, with the reason in the report.
+ * The stream comes from the host too (scripts/live_stream.py): it is sent at the speed it is played, like a radio
+ * station, because a plain file would be in the buffer of the player before the network goes away.
  */
 @Epic("VLC Android")
 @Feature("Network streams")
 class NetworkLossTest : KaspressoUITest() {
 
     private companion object {
-        /** VideoLAN's public sample, over https. Override with `-e streamUrl <url>`. */
-        const val DEFAULT_STREAM = "https://streams.videolan.org/streams/mp4/Mr_MrsSmith-h264_aac.mp4"
+        /** 10.0.2.2 is the host as the emulator sees it. Another stream: `-e streamUrl <url>`. */
+        const val DEFAULT_STREAM = "http://10.0.2.2:8089/live.mp3"
 
         /** Opening a stream over the network is slower than opening a local file. */
         const val STREAM_START_TIMEOUT_MS = 90_000L
@@ -76,21 +73,19 @@ class NetworkLossTest : KaspressoUITest() {
                 openStreamsScreen()
                 playStream(streamUrl)
                 awaitPlayback("the stream plays", STREAM_START_TIMEOUT_MS) { it.playing && it.playerTimeMs > 0 }
-                device.screenshots.take("stream_playing")
             }
 
             step("Lose the network: the stream stops moving") {
                 device.network.disable()
                 awaitStalledPlayback()
-                device.screenshots.take("stream_without_network")
             }
 
             step("Get the network back and play the stream again") {
                 device.network.enable()
+                awaitNetwork()
                 openStreamsScreen()
                 playStream(streamUrl)
                 awaitPlayback("the stream plays again", STREAM_START_TIMEOUT_MS) { it.playing && it.playerTimeMs > 0 }
-                device.screenshots.take("stream_playing_again")
             }
         }
     }
@@ -102,12 +97,19 @@ class NetworkLossTest : KaspressoUITest() {
      * Before the first stream there is nothing to leave and no Back is pressed.
      */
     private fun BaseTestContext.leaveWhateverIsOverTheMainScreen() {
-        val videoTab = By.res(VLC_PACKAGE, "nav_video")
         flakySafely(timeoutMs = 30_000, intervalMs = 2_000, failureMessage = "The main screen did not come back") {
-            if (!device.uiDevice.hasObject(videoTab)) {
-                device.uiDevice.pressBack()
+            if (!isOnScreen("nav_video")) {
+                pressSystemBack()
                 throw AssertionError("the navigation bar is not shown yet")
             }
+        }
+    }
+
+    /** `svc wifi enable` returns at once, the device is online some seconds later. */
+    private fun BaseTestContext.awaitNetwork() {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        flakySafely(timeoutMs = 60_000, intervalMs = 1_000, failureMessage = "The device did not get back online") {
+            if (connectivity.activeNetwork == null) throw AssertionError("no active network")
         }
     }
 

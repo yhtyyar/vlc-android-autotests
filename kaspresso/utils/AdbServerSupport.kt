@@ -10,17 +10,14 @@ import org.junit.Assume.assumeTrue
  * Kaspresso's own ADB server: `adbserver-desktop.jar`, a daemon that runs on the machine the device is
  * attached to. Nothing inside the device can reach the emulator console, so for `device.phone` there is no
  * way around it; `device.network` falls back to driving the system Settings UI, which is slow and depends on
- * the Settings app of the image. Neither is started by this repository's pipelines, so the tests that need
- * the daemon are opt-in, the same way the visual [DemoMode] is:
+ * the Settings app of the image. The tests that need the daemon are therefore opt-in:
  *
- *     java -jar adbserver-desktop.jar &                               (on the host, once)
+ *     ADB_SERVER=true scripts/ci_emulator_tests.sh                    (what CI does: starts the daemon as well)
+ *     java -jar adbserver-desktop.jar &                               (by hand, on the host, once)
  *     -Pandroid.testInstrumentationRunnerArguments.adbServer=true     (Gradle)
- *     -e adbServer true                                               (adb shell am instrument)
  *
  * Without the argument those tests are skipped with the reason in the report, instead of failing on a
- * missing daemon. [org.videolan.vlc.kaspresso.tests.ScreenRotationTest] needs no switch: it asks
- * `device.exploit` for the rotation when the daemon is declared and UiAutomator when it is not, and both
- * set the same `user_rotation`.
+ * missing daemon. [org.videolan.vlc.kaspresso.tests.ScreenRotationTest] needs no switch, see `turnScreen`.
  */
 object AdbServerSupport {
 
