@@ -2,12 +2,15 @@ package org.videolan.vlc.kaspresso.utils
 
 import android.content.res.Resources
 import android.os.Build
+import android.os.Debug
+import android.os.Environment
 import android.view.Choreographer
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.inspector.WindowInspector
 import android.widget.ProgressBar
+import java.io.File
 import java.util.WeakHashMap
 
 /**
@@ -18,6 +21,10 @@ import java.util.WeakHashMap
  * moved, scaled or faded is not marked itself, only its parents are, which is why the moves are counted separately. Views
  * that are not shown are left out of the redraws: nothing draws them, so their mark never goes away (run 51792532524
  * blamed the hidden progress bar of the media scan in 59 frames of 60). To be used on the main thread.
+ *
+ * The flags tell what is redrawn, not who asked for it: a view inside a hidden parent redraws the window just as well and
+ * leaves no trace in the views on screen (run 51798241770). So the first probe of a run also records the methods called
+ * during its frames, to Documents/redraw.trace among the artifacts; the callers of View.invalidate are in it.
  *
  * Reads flags and changes nothing, but it does ask for the frames it counts, so an idle screen is reported as frames
  * in which no view asked for anything.
@@ -30,6 +37,7 @@ class RedrawProbe(private val report: (List<String>) -> Unit) {
     private val places = WeakHashMap<View, List<Float>>()
     private val observed = mutableListOf<Pair<View, ViewTreeObserver.OnPreDrawListener>>()
     private var frames = 0
+    private var tracing = false
 
     fun start() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return report(listOf("needs Android 10"))
@@ -43,6 +51,7 @@ class RedrawProbe(private val report: (List<String>) -> Unit) {
             window.viewTreeObserver.addOnPreDrawListener(listener)
             observed += window to listener
         }
+        startTrace()
         // Before the layout, which takes the requests off.
         Choreographer.getInstance().postFrameCallback(object : Choreographer.FrameCallback {
             override fun doFrame(frameTimeNanos: Long) {
@@ -52,7 +61,19 @@ class RedrawProbe(private val report: (List<String>) -> Unit) {
         })
     }
 
+    private fun startTrace() {
+        if (traced) return
+        traced = true
+        val folder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
+        // Without the trace the probe still has its counts, so a full or read-only storage must not fail the test.
+        tracing = runCatching {
+            folder.mkdirs()
+            Debug.startMethodTracing(File(folder, TRACE_FILE).path, TRACE_BYTES)
+        }.isSuccess
+    }
+
     private fun finish() {
+        if (tracing) Debug.stopMethodTracing()
         observed.forEach { (window, listener) -> window.viewTreeObserver.removeOnPreDrawListener(listener) }
         val spinning = observed.flatMap { (window, _) -> tree(window) }
             .filter { it is ProgressBar && it.isIndeterminate && it.visibility == View.VISIBLE }
@@ -96,5 +117,8 @@ class RedrawProbe(private val report: (List<String>) -> Unit) {
 
     private companion object {
         const val FRAMES = 60
+        const val TRACE_FILE = "redraw.trace"
+        const val TRACE_BYTES = 32 * 1024 * 1024
+        var traced = false
     }
 }
