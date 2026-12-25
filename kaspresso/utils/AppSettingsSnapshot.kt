@@ -39,7 +39,7 @@ class AppSettingsSnapshot private constructor(private val values: Map<String, An
         private val OTHER_KEYS = listOf(
             "playback_history", "video_resume_playback", "audio_resume_playback", "app_theme", "set_locale", "tv_ui",
             "key_tv_onboarding_done",
-            "enable_seek_buttons", "video_hud_timeout",
+            "video_hud_timeout_in_s",
             "browser_show_only_multimedia", "browser_show_hidden_files", "BrowserModel", "BrowserModel_desc",
             "PlaylistsProvider", "PlaylistsProvider_desc",
         )

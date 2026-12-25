@@ -9,6 +9,10 @@ import org.videolan.vlc.kaspresso.settings.SettingsSection
 /** From the first settings screen into [section]; the toolbar title proves which screen it is. */
 class OpenSettingsSection(private val section: SettingsSection) : Scenario() {
 
+    init {
+        require(section.row != null || section == SettingsSection.MAIN) { "$section is opened from the player" }
+    }
+
     override val steps: TestContext<Unit>.() -> Unit = {
         step("Open the settings screen ${section.name}") {
             SettingsScreen {

@@ -1,25 +1,19 @@
 package org.videolan.vlc.kaspresso.tests.settings
 
 import android.app.Activity
-import com.kaspersky.kaspresso.testcases.core.testcontext.TestContext
 import io.qameta.allure.kotlin.Description
 import io.qameta.allure.kotlin.Epic
 import io.qameta.allure.kotlin.Feature
 import io.qameta.allure.kotlin.Severity
 import io.qameta.allure.kotlin.SeverityLevel
 import io.qameta.allure.kotlin.Story
-import org.junit.Assert.assertEquals
 import org.junit.Test
-import org.videolan.tools.Settings
 import org.videolan.vlc.gui.preferences.PreferencesActivity
 import org.videolan.vlc.kaspresso.KaspressoUITest
+import org.videolan.vlc.kaspresso.scenarios.EveryChoiceIsSaved
 import org.videolan.vlc.kaspresso.scenarios.OpenSettingsSection
-import org.videolan.vlc.kaspresso.screens.ChoiceDialogScreen
-import org.videolan.vlc.kaspresso.screens.SettingsScreen
-import org.videolan.vlc.kaspresso.settings.Choice
 import org.videolan.vlc.kaspresso.settings.SettingsSection
 import org.videolan.vlc.kaspresso.utils.AppSettingsSnapshot
-import org.videolan.vlc.kaspresso.utils.stepForEach
 
 /**
  * TC-014. Every single-choice setting: each option can be picked, is stored, and is the selected one when the
@@ -66,43 +60,23 @@ class SettingsChoicesTest : KaspressoUITest() {
     @Description("TC-014.5: Conversion quality of casting: every option can be picked and is kept")
     fun castingChoicesAreSaved() = everyChoiceIsSaved(SettingsSection.CASTING)
 
+    @Test
+    @Story("Lists of the Video screen")
+    @Severity(SeverityLevel.MINOR)
+    @Description("TC-014.6: Preferred resolution of streams: every option can be picked and is kept")
+    fun videoChoicesAreSaved() = everyChoiceIsSaved(SettingsSection.VIDEO)
+
+    @Test
+    @Story("Lists of the Advanced screen")
+    @Severity(SeverityLevel.NORMAL)
+    @Description("TC-014.7: OpenGL, audio output, deblocking: every option can be picked and is kept")
+    fun advancedChoicesAreSaved() = everyChoiceIsSaved(SettingsSection.ADVANCED)
+
     private fun everyChoiceIsSaved(section: SettingsSection) = prepare {
         AppSettingsSnapshot.reset(context, section)
         reopenStartActivity()
     }.run {
         scenario(OpenSettingsSection(section))
-        stepForEach(section.choices, { "Every option of ${it.key}" }) { everyOptionIsSaved(it) }
-    }
-
-    private fun TestContext<*>.everyOptionIsSaved(choice: Choice) {
-        val names = context.resources.getStringArray(choice.entries)
-        val values = context.resources.getStringArray(choice.values)
-        assertEquals("options and values of ${choice.key}", names.size, values.size)
-
-        var selected = values.indexOf(choice.default)
-        // The default goes last, so the setting ends where it started and every option is really a change.
-        val order = values.indices.filter { it != selected } + selected
-        for (option in order) {
-            SettingsScreen.row(choice.title).click()
-            ChoiceDialogScreen {
-                assertOptionCount(names.size)
-                assertSelected(selected, names[selected])
-                choose(option)
-                assertClosed()
-            }
-            flakySafely {
-                assertEquals(
-                    "stored value of ${choice.key} after \"${names[option]}\"",
-                    values[option], Settings.getInstance(context).getString(choice.key, null)
-                )
-            }
-            selected = option
-        }
-        SettingsScreen.row(choice.title).click()
-        ChoiceDialogScreen {
-            assertSelected(selected, names[selected])
-            pressBack()
-            assertClosed()
-        }
+        scenario(EveryChoiceIsSaved(section))
     }
 }

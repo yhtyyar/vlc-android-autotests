@@ -7,21 +7,17 @@ import io.qameta.allure.kotlin.Feature
 import io.qameta.allure.kotlin.Severity
 import io.qameta.allure.kotlin.SeverityLevel
 import io.qameta.allure.kotlin.Story
-import org.junit.Assert.assertEquals
 import org.junit.Test
-import org.videolan.tools.Settings
 import org.videolan.vlc.gui.preferences.PreferencesActivity
 import org.videolan.vlc.kaspresso.KaspressoUITest
+import org.videolan.vlc.kaspresso.scenarios.EveryToggleIsSaved
 import org.videolan.vlc.kaspresso.scenarios.OpenSettingsSection
-import org.videolan.vlc.kaspresso.screens.SettingsScreen
 import org.videolan.vlc.kaspresso.settings.SettingsSection
-import org.videolan.vlc.kaspresso.settings.Toggle
 import org.videolan.vlc.kaspresso.utils.AppSettingsSnapshot
 import org.videolan.vlc.kaspresso.utils.setDrawingOverApps
-import org.videolan.vlc.kaspresso.utils.stepForEach
 
 /**
- * TC-013. Every checkbox of the settings, one test per screen.
+ * TC-013. Every checkbox of the settings, one test per screen; those of the players are in PlayerControlSettingsTest.
  *
  * Replaces the 30-odd `check...Setting` toggle tests of upstream's Preferences*UITest. What is different:
  *  - they compare SharedPreferences before and after a click; here the checkbox on the screen is checked as well,
@@ -71,6 +67,12 @@ class SettingsTogglesTest : KaspressoUITest() {
     @Description("TC-013.6: Every checkbox: the default, a tap, the value is kept after leaving the settings")
     fun castingTogglesAreSaved() = everyToggleIsSaved(SettingsSection.CASTING)
 
+    @Test
+    @Story("Checkboxes of the Advanced screen")
+    @Severity(SeverityLevel.NORMAL)
+    @Description("TC-013.7: Every checkbox: the default, a tap, the value is kept after leaving the settings")
+    fun advancedTogglesAreSaved() = everyToggleIsSaved(SettingsSection.ADVANCED)
+
     /**
      * "Use custom picture-in-picture popup" opens the system settings when VLC may not draw over other apps, so the
      * permission is given for the time of the test. The other settings do not look at it.
@@ -84,34 +86,9 @@ class SettingsTogglesTest : KaspressoUITest() {
         setDrawingOverApps(allowed = false)
     }.run {
         scenario(OpenSettingsSection(section))
-
-        stepForEach(section.toggles, { "Default of ${it.key} is ${it.default}, a tap changes it" }) { toggle ->
-            SettingsScreen.row(toggle.title) {
-                assertChecked(toggle.default)
-                click()
-                assertChecked(!toggle.default)
-            }
-            flakySafely { assertStored(toggle, !toggle.default) }
-        }
-
-        step("Leave the settings and come back") {
-            reopenStartActivity()
-        }
-        scenario(OpenSettingsSection(section))
-
-        // From the last to the first: a parent that is off disables its dependants, so it has to go back on first.
-        stepForEach(section.toggles.reversed(), { "${it.key} is still ${!it.default}, a second tap restores it" }) { toggle ->
-            SettingsScreen.row(toggle.title) {
-                assertChecked(!toggle.default)
-                click()
-                assertChecked(toggle.default)
-            }
-            flakySafely { assertStored(toggle, toggle.default) }
-        }
+        scenario(EveryToggleIsSaved(section) {
+            step("Leave the settings and come back") { reopenStartActivity() }
+            scenario(OpenSettingsSection(section))
+        })
     }
-
-    /** Read with the opposite value as the default: a key that was never written must not pass for the right value. */
-    private fun assertStored(toggle: Toggle, expected: Boolean) = assertEquals(
-        "stored value of ${toggle.key}", expected, Settings.getInstance(context).getBoolean(toggle.key, !expected)
-    )
 }

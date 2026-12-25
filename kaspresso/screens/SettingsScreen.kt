@@ -11,6 +11,7 @@ import io.github.kakaocup.kakao.text.KTextView
 import org.hamcrest.Matcher
 import org.videolan.vlc.R
 import org.videolan.vlc.kaspresso.matchers.cannotScrollVertically
+import org.videolan.vlc.kaspresso.utils.rowWith
 
 /**
  * The settings (PreferencesActivity and the screens inside it): a RecyclerView, each row is a Preference. A row is found
@@ -32,7 +33,7 @@ object SettingsScreen : KScreen<SettingsScreen>() {
      * same text ("Video" and "Subtitles Background" are both a header and a row below it), and a header is not.
      */
     fun row(@StringRes title: Int, checks: PreferenceRow.() -> Unit = {}): PreferenceRow =
-        preferencesList.childWith<PreferenceRow> {
+        preferencesList.rowWith<PreferenceRow> {
             isClickable()
             withDescendant {
                 withId(android.R.id.title)
