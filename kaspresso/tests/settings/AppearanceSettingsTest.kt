@@ -63,6 +63,7 @@ class AppearanceSettingsTest : KaspressoUITest() {
         settingsAreDrawn(dark = true, systemIsDark = true)
         settingsAreDrawn(dark = false, systemIsDark = false)
 
+        scenario(OpenSettingsSection(SettingsSection.INTERFACE))
         step("The last choice is the selected one") {
             SettingsScreen.row(R.string.daynight_title).click()
             ChoiceDialogScreen {
@@ -83,9 +84,6 @@ class AppearanceSettingsTest : KaspressoUITest() {
     }.after {
         language.restore()
     }.run {
-        val list = LocaleUtils.getLocalesUsedInProject(BuildConfig.TRANSLATION_ARRAY, defaultLocaleText = "")
-        val russian = list.localeEntryValues.indexOf("ru")
-
         scenario(OpenSettingsSection(SettingsSection.INTERFACE))
         step("The list: the language of the device, then every translation") {
             SettingsScreen.row(R.string.set_locale).click()
@@ -98,7 +96,7 @@ class AppearanceSettingsTest : KaspressoUITest() {
         }
         step("Choose Russian and put the restart off: stored, the screen is still in English") {
             ChoiceDialogScreen {
-                choose(russian)
+                choose(positionOf("ru"))
                 assertClosed()
             }
             RestartDialogScreen.later.click()
@@ -115,7 +113,7 @@ class AppearanceSettingsTest : KaspressoUITest() {
         step("The settings are in Russian, and Russian is the selected language") {
             SettingsScreen.assertTitle(translation.getString(R.string.interface_prefs_screen))
             SettingsScreen.row(R.string.set_locale).click()
-            ChoiceDialogScreen { assertSelected(russian, "Русский") }
+            ChoiceDialogScreen { assertSelected(positionOf("ru"), "Русский") }
         }
         step("Back to the language of the device: the question about the restart is in Russian too") {
             ChoiceDialogScreen {
@@ -127,6 +125,13 @@ class AppearanceSettingsTest : KaspressoUITest() {
             assertStored(LANGUAGE, "")
         }
     }
+
+    /**
+     * The row of a language, in the order of VLC. To be asked for again after the language has changed: the list is
+     * sorted by name, and a language Android has no name for in itself (Sardinian) is named in the one VLC runs in.
+     */
+    private fun positionOf(tag: String): Int = LocaleUtils
+        .getLocalesUsedInProject(BuildConfig.TRANSLATION_ARRAY, defaultLocaleText = "").localeEntryValues.indexOf(tag)
 
     private fun TestContext<Unit>.chooseTheme(value: String) {
         scenario(OpenSettingsSection(SettingsSection.INTERFACE))

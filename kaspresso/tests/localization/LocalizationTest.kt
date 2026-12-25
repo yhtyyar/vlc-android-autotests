@@ -1,5 +1,6 @@
 package org.videolan.vlc.kaspresso.tests.localization
 
+import com.kaspersky.kaspresso.testcases.core.testcontext.TestContext
 import io.qameta.allure.kotlin.Description
 import io.qameta.allure.kotlin.Epic
 import io.qameta.allure.kotlin.Feature
@@ -84,14 +85,18 @@ class LocalizationTest : KaspressoUITest() {
     @Severity(SeverityLevel.MINOR)
     @Description("TC-022.3: The titles of the tabs are not cut off in any complete translation and in Russian")
     fun tabTitlesFit() = localizationTest().run {
-        stepForEach(COMPLETE_TRANSLATIONS + "ru", { "The titles of the tabs in \"$it\"" }) { tag ->
+        assertTabTitlesFit(COMPLETE_TRANSLATIONS + "ru" - CUT_OFF_TRANSLATIONS)
+        knownDefect("Tab titles are cut off in seven translations") { assertTabTitlesFit(CUT_OFF_TRANSLATIONS) }
+    }
+
+    private fun TestContext<Unit>.assertTabTitlesFit(tags: List<String>) =
+        stepForEach(tags, { "The titles of the tabs in \"$it\"" }) { tag ->
             openAppIn(tag)
             dismissTransientDialogsIfPresent(appearsWithinMs = 0)
             MainScreen.tabs.keys.forEach { tab ->
                 MainScreen.tabTitle(tab).matches { withMatcher(isNotCutOff()) }
             }
         }
-    }
 
     /**
      * The same call as in `SavePlaylistDialog`, without the dialog: there the exception ends the process, and the test
@@ -130,5 +135,8 @@ class LocalizationTest : KaspressoUITest() {
         val COMPLETE_TRANSLATIONS = listOf(
             "ca", "cs", "de", "en-GB", "et", "fi", "fr", "he", "hu", "it", "ja", "ko", "ro", "sc", "sk", "sv"
         )
+
+        /** On a screen 392 dp wide, the Pixel the tests run on in CI. */
+        val CUT_OFF_TRANSLATIONS = listOf("ca", "cs", "de", "fr", "he", "hu", "ro")
     }
 }

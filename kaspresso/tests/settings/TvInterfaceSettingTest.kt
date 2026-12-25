@@ -8,6 +8,9 @@ import io.qameta.allure.kotlin.SeverityLevel
 import io.qameta.allure.kotlin.Story
 import org.junit.Test
 import org.videolan.television.ui.MainTvActivity
+import org.videolan.tools.KEY_TV_ONBOARDING_DONE
+import org.videolan.tools.Settings
+import org.videolan.tools.putSingle
 import org.videolan.vlc.R
 import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.scenarios.OpenSettingsSection
@@ -34,6 +37,8 @@ class TvInterfaceSettingTest : KaspressoUITest() {
     @Description("TC-016.3: With the TV interface on, leaving the settings opens the home screen of Android TV")
     fun tvInterfaceOpensAfterTheSettings() = prepare {
         AppSettingsSnapshot.reset(context, "tv_ui")
+        // Otherwise the first start of the TV interface opens its welcome screens, which are not what is tested here.
+        Settings.getInstance(context).putSingle(KEY_TV_ONBOARDING_DONE, true)
     }.run {
         step("Open the settings from the main screen") {
             ensureAppIsOpen()

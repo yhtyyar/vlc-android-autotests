@@ -41,7 +41,11 @@ object PlaylistTracksScreen : KScreen<PlaylistTracksScreen>() {
         tracks.childAt<PlaylistTrackRow>(position) { handle.act { drag } }
     }
 
-    /** A little past the last of the [rows]: a row gives way when the dragged one goes below its lower edge. */
+    /**
+     * Almost a row past the last of the [rows]. A row gives way when the dragged one goes below its lower edge, and
+     * RecyclerView skips the movements that come while it lays out the previous swap, so a drag that ends right behind
+     * the edge can lose the last one.
+     */
     private fun dragOver(rows: Int) = GeneralSwipeAction(
         Swipe.SLOW,
         GeneralLocation.CENTER,
@@ -49,7 +53,7 @@ object PlaylistTracksScreen : KScreen<PlaylistTracksScreen>() {
             val (x, y) = GeneralLocation.CENTER.calculateCoordinates(handle)
             // The whole row, with its paddings: the child of the list the handle is in.
             val row = generateSequence(handle) { it.parent as? View }.first { it.parent is RecyclerView }
-            floatArrayOf(x, y + (rows + 0.3f) * row.height)
+            floatArrayOf(x, y + (rows + 0.9f) * row.height)
         },
         Press.FINGER
     )
