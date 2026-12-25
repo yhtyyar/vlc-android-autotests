@@ -4,7 +4,7 @@ VLC for Android has UI tests of its own, written with plain Espresso: 84 `@Test`
 commit. This page says what became of each of them. `scripts/migration_check.py` compares it with the upstream sources
 in CI: an upstream test without a row, a row without a test or a test case that does not exist fails the build.
 
-**84 tests**: 13 ported, 64 merged, 5 not ported, 2 deferred.
+**84 tests**: 14 ported, 64 merged, 5 not ported, 1 deferred.
 
 * **ported**: a Kaspresso test of its own checks the same behaviour.
 * **merged**: a Kaspresso test checks it together with others. Most of these are settings: one test goes through a whole
@@ -56,7 +56,7 @@ nothing puts there. The column "Baseline" is that one run; it was not repeated t
 | `PreferencesUIUITest.checkAndroidTvSetting_appDueRestart` | passed | ported | TC-016.3 | the home screen of Android TV really opens; the original checks the result code of the activity |
 | `PreferencesUIUITest.checkLocaleSetting` | passed | ported | TC-016.2 | the screen is in the chosen language after a start, and the way back works |
 | `PreferencesUIUITest.checkShowAllFilesSetting_dueRestart` | failed | merged | TC-018.4 | the setting has moved to the display settings of the browser; the files in the list are checked |
-| `PreferencesUIUITest.checkGroupVideosSetting` | failed | deferred |  | has moved to the display settings of the Video tab; no test for them yet |
+| `PreferencesUIUITest.checkGroupVideosSetting` | failed | ported | TC-024.1 | has moved to the display settings of the Video tab; the folders and the videos in the list are checked, not only the setting |
 | `PreferencesUIUITest.checkSeenVideoMarkerSetting_dueUpdateSeenMedia` | passed | merged | TC-013.2 | changed by a tap, stored, and still there after the settings are opened again; the result code of the activity is not checked |
 | `PreferencesUIUITest.checkVideoPlaylistMode` | failed | not ported |  | the row is shown on Android TV only |
 | `PreferencesUIUITest.checkShowVideoThumbnailSetting_dueRestart` | passed | merged | TC-013.2 | changed by a tap, stored, and still there after the settings are opened again; the result code of the activity is not checked |

@@ -67,6 +67,12 @@ object MainScreen : KScreen<MainScreen>() {
         isDescendantOfA { withId(R.id.video_grid) }
     }
 
+    /** The same for a card that may be further down: the videos Kaspresso records of the tests are in the library too. */
+    fun assertVideoCardIsListed(name: String) {
+        videoGridList.scrollTo { withDescendant { containsText(name) } }
+        videoCard(name).isDisplayed()
+    }
+
     /**
      * Opens a video by its name, not by position: older recordings can share the grid. The rows carry no id
      * of their own, so the card is found by the text inside it; the grid is scrolled to it first, because a

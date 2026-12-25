@@ -17,6 +17,16 @@ object DisplaySettingsScreen : KScreen<DisplaySettingsScreen>() {
     val onlyMultimedia = KCheckBox { withId(R.id.show_all_files_checkbox) }
     val hiddenFiles = KCheckBox { withId(R.id.show_hidden_files_checkbox) }
 
+    private val videoGrouping = KView { withId(R.id.video_group_spinner) }
+
+    /** Picks how the Video tab groups its videos. The sheet closes by itself, because the orders to sort by change as well. */
+    fun groupVideos(@StringRes how: Int) {
+        videoGrouping.click()
+        KView { withText(how) }.click()
+    }
+
+    fun assertVideosAreGrouped(@StringRes how: Int) = videoGrouping.hasDescendant { withText(how) }
+
     fun ascending(@StringRes sort: Int) = direction(R.id.sort_asc, sort)
 
     fun descending(@StringRes sort: Int) = direction(R.id.sort_desc, sort)

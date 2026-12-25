@@ -21,7 +21,7 @@ object TestMediaProvider {
 
     private const val ASSET_DIR = "media"
     // Use /sdcard/Download — always world-readable and scanned by MediaStore / VLC medialibrary.
-    private const val SUBDIR = "kaspresso_test_media"
+    const val SUBDIR = "kaspresso_test_media"
     private const val DEVICE_DIR = "/sdcard/Download/$SUBDIR"
 
     const val VIDEO = "sample_video.mp4"
