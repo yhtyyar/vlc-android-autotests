@@ -30,7 +30,7 @@ import org.videolan.vlc.kaspresso.utils.TestMediaProvider
 import org.videolan.vlc.kaspresso.utils.knownDefect
 
 /**
- * TC-018.1 … TC-018.4, TC-018.9 … TC-018.11: what a folder shows. From `FileBrowserFragmentUITest` of VLC, on a folder of a known shape
+ * TC-018.1 … TC-018.4, TC-018.9 … TC-018.11, TC-018.13: what a folder shows. From `FileBrowserFragmentUITest` of VLC, on a folder of a known shape
  * instead of the storage of the device (see [BrowserFixture]), so the whole list is asserted and not "at least one row".
  */
 @Epic("VLC Android")
@@ -134,13 +134,31 @@ class FolderContentTest : KaspressoUITest() {
             FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_2, TRACK_10, VIDEO, UNKNOWN_FILE)
             BrowserFixture.addNewTrack()
         }
-        step("The scan of the media library is over: until then VLC ignores Refresh") {
+        step("The scan of the media library is over: while it runs VLC ignores Refresh") {
             TestMediaProvider.awaitEndOfScan(this)
         }
         step("Choose Refresh in the menu") {
             openActionBarOverflowOrOptionsMenu(context)
             KView { withText(R.string.refresh) }.click()
         }
+        step("The track is listed, in its place") {
+            knownDefect("Refresh in the menu does not read the open folder again") {
+                FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_2, TRACK_10, VIDEO, NEW_TRACK, UNKNOWN_FILE)
+            }
+        }
+    }
+
+    @Test
+    @Story("Refresh")
+    @Severity(SeverityLevel.NORMAL)
+    @Description("TC-018.13: Pulling the list down shows a file that has appeared in the open folder")
+    fun pullingTheListDownShowsANewFile() = folderTest().run {
+        scenario(OpenBrowserFolder())
+        step("A new track gets into the folder past VLC") {
+            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_2, TRACK_10, VIDEO, UNKNOWN_FILE)
+            BrowserFixture.addNewTrack()
+        }
+        step("Pull the list down") { FileBrowserScreen.pullToRefresh.swipeDown() }
         step("The track is listed, in its place") {
             FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_2, TRACK_10, VIDEO, NEW_TRACK, UNKNOWN_FILE)
         }

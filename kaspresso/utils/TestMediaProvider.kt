@@ -26,6 +26,9 @@ object TestMediaProvider {
 
     const val VIDEO = "sample_video.mp4"
 
+    /** What VLC writes under the video: the name of the file without the extension. */
+    const val VIDEO_TITLE = "sample_video"
+
     // Three distinct tracks: "next" needs somewhere to go, and the app offers shuffle only for more than
     // two queued tracks (PlaylistManager.canShuffle() = size > 2).
     val AUDIO = listOf("sample_audio.mp3", "sample_audio_2.mp3", "sample_audio_3.mp3")

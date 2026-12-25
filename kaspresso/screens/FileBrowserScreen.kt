@@ -4,6 +4,7 @@ import android.view.View
 import androidx.test.platform.app.InstrumentationRegistry
 import com.kaspersky.components.kautomator.component.text.UiButton
 import com.kaspersky.kaspresso.screens.KScreen
+import io.github.kakaocup.kakao.common.views.KSwipeView
 import io.github.kakaocup.kakao.common.views.KView
 import io.github.kakaocup.kakao.recycler.KRecyclerItem
 import io.github.kakaocup.kakao.recycler.KRecyclerView
@@ -23,6 +24,9 @@ object FileBrowserScreen : KScreen<FileBrowserScreen>() {
     )
 
     val emptyText = KTextView { withId(R.id.emptyTextView); isDisplayed() }
+
+    /** Around the list; pulled down, it reads the folder again. */
+    val pullToRefresh = KSwipeView { withId(R.id.swipeLayout); isDisplayed() }
 
     /** Star in the toolbar of an open folder. */
     val favoriteButton = KView { withId(R.id.ml_menu_save) }

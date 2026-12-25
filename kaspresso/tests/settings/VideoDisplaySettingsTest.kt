@@ -48,13 +48,13 @@ class VideoDisplaySettingsTest : KaspressoUITest() {
         step("The folder is in the list, the video in it is not") {
             MainScreen {
                 assertVideoCardIsListed(TestMediaProvider.SUBDIR)
-                videoCard(VIDEO).doesNotExist()
+                videoCard(TestMediaProvider.VIDEO_TITLE).doesNotExist()
             }
         }
         group(R.string.video_min_group_length_disable, stored = "-1")
         step("The video is in the list, the folder is not") {
             MainScreen {
-                assertVideoCardIsListed(VIDEO)
+                assertVideoCardIsListed(TestMediaProvider.VIDEO_TITLE)
                 videoCard(TestMediaProvider.SUBDIR).doesNotExist()
             }
         }
@@ -73,6 +73,5 @@ class VideoDisplaySettingsTest : KaspressoUITest() {
 
     private companion object {
         const val GROUPING = "video_min_group_length"
-        const val VIDEO = "sample_video"
     }
 }

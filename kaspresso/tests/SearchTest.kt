@@ -40,7 +40,7 @@ class SearchTest : KaspressoUITest() {
         step("Part of the name, in capitals: the video is found") {
             MainScreen {
                 searchField.replaceText("SAMPLE_VID")
-                videoCard(TestMediaProvider.VIDEO).isDisplayed()
+                videoCard(TestMediaProvider.VIDEO_TITLE).isDisplayed()
             }
         }
 
@@ -57,7 +57,7 @@ class SearchTest : KaspressoUITest() {
                 closeSoftKeyboard()
                 pressBack()
                 searchButton.isDisplayed()
-                videoCard(TestMediaProvider.VIDEO).isDisplayed()
+                videoCard(TestMediaProvider.VIDEO_TITLE).isDisplayed()
             }
         }
     }

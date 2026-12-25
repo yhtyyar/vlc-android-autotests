@@ -42,8 +42,6 @@ import org.videolan.vlc.kaspresso.utils.pressSystemBack
 class VideoPlaybackTest : KaspressoUITest() {
 
     private companion object {
-        const val VIDEO_NAME = "sample_video"
-
         /** The video is 300 s; seek tests start here so a jump either way stays inside it. */
         const val SEEK_START_MS = 60_000L
 
@@ -72,7 +70,7 @@ class VideoPlaybackTest : KaspressoUITest() {
 
     /** Opens the video, puts it at [SEEK_START_MS] and pauses it, all through the service (the setup is not under test). */
     private fun TestContext<Unit>.openPausedAtSeekStart() {
-        scenario(PlayVideo(VIDEO_NAME))
+        scenario(PlayVideo(TestMediaProvider.VIDEO_TITLE))
         step("Pause the video at ${SEEK_START_MS / 1_000} s") {
             // Observed: in run 50754492557 a setTime right after pause() was not applied (the time stayed at 1.4 s), and
             // in another attempt the video played on to 68.8 s. The cause is not established; seeking while playing,
@@ -92,14 +90,14 @@ class VideoPlaybackTest : KaspressoUITest() {
     @Description("TC-003.1: a tapped video opens the player, plays, and the HUD shows title, seek bar, time and length.")
     @Smoke
     fun videoStartsAndShowsHud() = playerTest {
-        scenario(PlayVideo(VIDEO_NAME))
+        scenario(PlayVideo(TestMediaProvider.VIDEO_TITLE))
         scenario(ShowVideoControls())
 
         step("The HUD shows the video and the service plays it") {
             val snap = awaitPlayback("the service has a title") { !it.title.isNullOrBlank() }
             assertTrue("the service plays the video", snap.playing)
             PlayerScreen {
-                title.containsText(VIDEO_NAME)
+                title.containsText(TestMediaProvider.VIDEO_TITLE)
                 playPauseButton.matches { withContentDescription(R.string.pause) }
                 seekBar.isVisible()
                 currentTime.isVisible()
@@ -115,7 +113,7 @@ class VideoPlaybackTest : KaspressoUITest() {
     @Severity(SeverityLevel.CRITICAL)
     @Description("TC-003.2: Pause stops the playback time and flips the button to Play; Play resumes it.")
     fun pauseAndResume() = playerTest {
-        scenario(PlayVideo(VIDEO_NAME))
+        scenario(PlayVideo(TestMediaProvider.VIDEO_TITLE))
         scenario(ShowVideoControls())
 
         step("Pause: the button offers Play, the service stops, the time stands still") {
@@ -179,7 +177,7 @@ class VideoPlaybackTest : KaspressoUITest() {
     @Severity(SeverityLevel.NORMAL)
     @Description("TC-003.5: Back leaves the player and shows the video grid again.")
     fun backReturnsToVideoGrid() = playerTest {
-        scenario(PlayVideo(VIDEO_NAME))
+        scenario(PlayVideo(TestMediaProvider.VIDEO_TITLE))
         scenario(ShowVideoControls())
 
         step("Back: the video grid is shown again") {

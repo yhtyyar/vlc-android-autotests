@@ -124,7 +124,7 @@ nothing puts there. The column "Baseline" is that one run; it was not repeated t
 | `FileBrowserFragmentUITest.whenAtInternalStorage_checkActionMode` | failed | merged | TC-018.11, TC-019.1 | the star and Refresh are used, not only looked at |
 | `FileBrowserFragmentUITest.whenAtInternalStorage_checkSortMethods` | failed | merged | TC-018.2 | the order of the files is checked, the original checks the names of the menu items; landscape is not checked here |
 | `FileBrowserFragmentUITest.whenAtRoot_checkLongPressAndAddToPlaylistOpenPlaylistBottomSheet` | failed | merged | TC-018.12, TC-020.2 | the playlist is saved and looked at, the original stops at the dialog |
-| `FileBrowserFragmentUITest.whenAtRoot_checkOverflowMenuShowsRefresh` | failed | merged | TC-018.11 | a new file appears after Refresh; checked in a folder, not on the first screen |
+| `FileBrowserFragmentUITest.whenAtRoot_checkOverflowMenuShowsRefresh` | failed | merged | TC-018.11, TC-018.13 | a new file has to appear after Refresh, which is a defect of VLC (FINDINGS, 11); checked in a folder, not on the first screen |
 | `FileBrowserFragmentUITest.whenAtRoot_clickContextMenuToOpenContextBottomSheet` | failed | merged | TC-019.2 | the menu of a storage is used, not only counted |
 | `FileBrowserFragmentUITest.whenAtRoot_addInternalStorageToFavoriteAndCheckListUpdated` | failed | merged | TC-019.2 | the favorite is looked up by name, and removed again |
 | `FileBrowserFragmentUITest.whenAtInternalStorage_checkMultipleSelectionWorks` | failed | merged | TC-018.6 | also the counter and the way out of the selection |
