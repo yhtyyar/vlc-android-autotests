@@ -35,7 +35,10 @@ object PlaylistTracksScreen : KScreen<PlaylistTracksScreen>() {
     }
 
     /** Drags the row at [position] by its handle over the next [rows] rows. */
-    fun dragDown(position: Int, rows: Int) = tracks.childAt<PlaylistTrackRow>(position) { handle.act { dragOver(rows) } }
+    fun dragDown(position: Int, rows: Int) {
+        val drag = dragOver(rows)
+        tracks.childAt<PlaylistTrackRow>(position) { handle.act { drag } }
+    }
 
     /** A little further than the middle of the last row: a row gives way when the dragged one covers half of it. */
     private fun dragOver(rows: Int) = GeneralSwipeAction(
