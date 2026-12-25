@@ -40,6 +40,12 @@ object TestMediaProvider {
     fun hasAudio() = AUDIO.all { audioIndexed(it) }
     fun hasNoAudio() = AUDIO.none { audioIndexed(it) }
 
+    /** VLC starts a scan with every test (KaspressoUITest) and refuses some actions while it runs, without a word. */
+    fun awaitEndOfScan(test: BaseTestContext) =
+        test.flakySafely(timeoutMs = 60_000, failureMessage = "The media library is still scanning") {
+            if (Medialibrary.getInstance().isWorking) throw AssertionError("the media library is working")
+        }
+
     private fun videoIndexed(fileName: String) = Medialibrary.getInstance()
         .getPagedVideos(Medialibrary.SORT_DEFAULT, false, true, false, 500, 0)
         .any { it.uri.toString().endsWith("/$fileName") }

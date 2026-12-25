@@ -32,7 +32,7 @@ is copied here.
 ## Test cases
 
 <!-- catalog:start -->
-**88 tests**: 81 for the phone and 7 for Android TV; 7 of them are the smoke set.
+**90 tests**: 83 for the phone and 7 for Android TV; 7 of them are the smoke set.
 Every test with its id, priority and what it checks: [`docs/TEST_CASES.md`](docs/TEST_CASES.md).
 
 | Area | Tests | Test cases |
@@ -49,8 +49,9 @@ Every test with its id, priority and what it checks: [`docs/TEST_CASES.md`](docs
 | Interruptions | 2 | TC-010, TC-012 |
 | Media library folders | 3 | TC-017 |
 | Playlists | 10 | TC-020 |
-| File picker | 3 | TC-021 |
+| File picker | 4 | TC-021 |
 | Localization | 4 | TC-022 |
+| Resources | 1 | TC-025 |
 | Android TV | 7 | TC-101, TC-102, TC-103, TC-104, TC-105, TC-106, TC-107 |
 <!-- catalog:end -->
 

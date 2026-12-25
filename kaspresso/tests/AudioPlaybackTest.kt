@@ -51,10 +51,9 @@ class AudioPlaybackTest : KaspressoUITest() {
     }
 
     /**
-     * The playback service outlives the activity, so the player is stopped before and after every test. A track left
-     * playing keeps the equalizer animators of the playing row (MiniVisualizer, infinite ObjectAnimators) redrawing
-     * every frame, which on the software-GL CI emulator starves the main thread of the tests that run after this one
-     * (docs/FINDINGS.md, TC-004). Shuffle and repeat live in the service too.
+     * The playback service outlives the activity, so the player is stopped before and after every test: a track left
+     * playing slowed down the tests that ran after this one (docs/FINDINGS.md, TC-004). Shuffle and repeat live in the
+     * service too.
      */
     private fun playerTest(steps: TestContext<Unit>.() -> Unit) = before {
         TestMediaProvider.ensureAudio(this)

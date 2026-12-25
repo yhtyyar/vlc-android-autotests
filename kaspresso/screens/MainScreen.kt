@@ -49,6 +49,9 @@ object MainScreen : KScreen<MainScreen>() {
     val searchButton = KView { withId(R.id.ml_menu_filter) }
     val searchField = KEditText { withId(androidx.appcompat.R.id.search_src_text) }
 
+    /** The round button above the bottom bar: plays the videos, shuffles the tracks. */
+    val roundButton = KView { withId(R.id.fab) }
+
     /** What an empty list says. Every tab has such a view, the one on the screen is meant. */
     val emptyStateText = KTextView {
         withId(R.id.emptyTextView)

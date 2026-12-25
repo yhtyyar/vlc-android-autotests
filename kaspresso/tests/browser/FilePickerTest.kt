@@ -83,19 +83,38 @@ class FilePickerTest : KaspressoUITest() {
     @Test
     @Story("Subtitles from a file")
     @Severity(SeverityLevel.NORMAL)
-    @Description("TC-021.2: Back goes from a folder without subtitles up to the storages and then closes without a result")
+    @Description("TC-021.2: Back goes from a folder without subtitles up to the storage and then closes without a result")
     fun leavingWithoutAFile() = pickerTest().run {
         openFolder()
         openFolderWithoutSubtitles()
-        listOf(subtitlesRow, ROOT, PARENT, storage).forEach { row ->
+        listOf(subtitlesRow, ROOT, PARENT).forEach { row ->
             step("Back: one level up, where \"$row\" is") {
                 pressSystemBack()
                 FileBrowserScreen.row(row).isDisplayed()
             }
         }
-        step("One more Back closes the window, nothing is picked") {
-            pressSystemBack()
+        step("Back out of the storage and once more: the window closes, nothing is picked") {
+            // What is shown in between is the matter of the next test.
+            repeat(2) { pressSystemBack() }
             assertEquals(Activity.RESULT_CANCELED, picker.result.resultCode)
+        }
+    }
+
+    @Test
+    @Story("Subtitles from a file")
+    @Severity(SeverityLevel.NORMAL)
+    @Description("TC-021.4: Back out of a storage shows the storages again")
+    fun backFromAStorageShowsTheStorages() = pickerTest().run {
+        step("Open the internal storage") {
+            FileBrowserScreen.row(storage).click()
+            FileBrowserScreen.row(PARENT).isDisplayed()
+        }
+        step("Back shows the storages") {
+            pressSystemBack()
+            device.screenshots.take("picker_back_from_storage")
+            knownDefect("The subtitle picker does not go back to the storages") {
+                FileBrowserScreen.row(storage).isDisplayed()
+            }
         }
     }
 

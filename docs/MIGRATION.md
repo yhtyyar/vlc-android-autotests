@@ -144,7 +144,7 @@ nothing puts there. The column "Baseline" is that one run; it was not repeated t
 
 | Upstream test | Baseline | Status | Kaspresso | What is different, or why there is none |
 |---|---|---|---|---|
-| `FilePickerFragmentUITest.whenAtSomeFolder_clickOnHomeIconReturnsBackToRoot` | failed | merged | TC-021.2 | the original never taps the home icon; here Back goes up to the storages, and TC-021.1 picks a file |
+| `FilePickerFragmentUITest.whenAtSomeFolder_clickOnHomeIconReturnsBackToRoot` | failed | merged | TC-021.2 | the original never taps the home icon; here Back goes up folder by folder (TC-021.4: up to the storages), and TC-021.1 picks a file |
 
 ### Media library folders (`StorageBrowserFragmentUITest`, 4)
 

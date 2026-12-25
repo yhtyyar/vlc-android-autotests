@@ -26,6 +26,7 @@ import org.videolan.vlc.kaspresso.utils.BrowserFixture.TRACK_10
 import org.videolan.vlc.kaspresso.utils.BrowserFixture.TRACK_2
 import org.videolan.vlc.kaspresso.utils.BrowserFixture.UNKNOWN_FILE
 import org.videolan.vlc.kaspresso.utils.BrowserFixture.VIDEO
+import org.videolan.vlc.kaspresso.utils.TestMediaProvider
 import org.videolan.vlc.kaspresso.utils.knownDefect
 
 /**
@@ -132,6 +133,9 @@ class FolderContentTest : KaspressoUITest() {
         step("A new track gets into the folder past VLC") {
             FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_2, TRACK_10, VIDEO, UNKNOWN_FILE)
             BrowserFixture.addNewTrack()
+        }
+        step("The scan of the media library is over: until then VLC ignores Refresh") {
+            TestMediaProvider.awaitEndOfScan(this)
         }
         step("Choose Refresh in the menu") {
             openActionBarOverflowOrOptionsMenu(context)

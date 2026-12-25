@@ -23,6 +23,7 @@ import org.videolan.tools.Settings
 import org.videolan.tools.putSingle
 import org.videolan.vlc.gui.MainActivity
 import org.videolan.vlc.kaspresso.utils.AppSettingsSnapshot
+import org.videolan.vlc.kaspresso.utils.EndlessRedraw
 import org.videolan.vlc.kaspresso.utils.MainLooperWatchdog
 import org.videolan.vlc.kaspresso.utils.TestMetrics
 import org.videolan.vlc.util.TestCoroutineContextProvider
@@ -33,7 +34,8 @@ import org.videolan.vlc.util.TestCoroutineContextProvider
  *  - the permissions VLC asks for in its onboarding are granted, its update and "What's new" windows are off;
  *  - the settings of the app are saved before the test and put back after it, so the order of tests does not matter;
  *  - animations, touch marks and the long-press timeout are handled by [org.videolan.vlc.kaspresso.utils.DemoMode];
- *  - a hang is reported by [MainLooperWatchdog], the cost of the test by [TestMetrics].
+ *  - a hang is reported by [MainLooperWatchdog], the cost of the test by [TestMetrics];
+ *  - a defect of VLC that keeps the main thread busy on a still screen is switched off, see [EndlessRedraw].
  *
  * A test starts on [startActivity].
  */
@@ -95,13 +97,17 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
             Settings.getInstance(context).putSingle(KEY_SHOW_UPDATE, false)
             Settings.getInstance(context).putSingle(KEY_SHOW_WHATS_NEW, false)
             settings = AppSettingsSnapshot.take(context)
+            EndlessRedraw.prevent()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 device.uiDevice.executeShellCommand("appops set --uid $VLC_PACKAGE MANAGE_EXTERNAL_STORAGE allow")
             }
         }
 
         /** The activity is closed by now (its rule is the inner one), so nothing on screen reacts to the restore. */
-        override fun after() = settings.restore(context)
+        override fun after() {
+            EndlessRedraw.stopPreventing()
+            settings.restore(context)
+        }
     }
 
     /** The screen a test starts from; null when the test opens the app itself. */
@@ -167,11 +173,9 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
 
     @After
     fun baseTearDown() {
-        // Hypothesis (docs/FINDINGS.md): ActivityScenarioRule.after() starts with Instrumentation.waitForIdleSync(),
-        // and the watchdog dump of run 50681716548 shows the instrumentation thread standing in it for 29 minutes.
-        // After a player session the visible activity may keep redrawing on the software-rendered emulator, so the
-        // main looper never goes idle; a hidden activity does not draw, so the app is left before the rule closes it.
-        // The redraw itself was not isolated.
+        // Closing the activity starts with Instrumentation.waitForIdleSync(), and a screen that keeps drawing never lets
+        // it end: run 50681716548 stood there for 29 minutes. A hidden activity does not draw, so the app is left first.
+        // The one redraw whose cause is known is off by now (EndlessRedraw); this is for the others.
         device.uiDevice.pressHome()
         @Suppress("DEPRECATION")
         if (wakeLock.isHeld) {

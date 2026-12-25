@@ -41,6 +41,17 @@ I have not looked for existing issues.
    preferences." `FilePickerFragment.onViewCreated()` sets the right text, "No subtitles in this directory", and
    `BaseBrowserFragment.updateEmptyView()` writes the general one over it.
 
+9. **The main screen is redrawn without end** (TC-025.1). While the round button is shown above the bottom bar, the window
+   draws a frame at every refresh of the display, with nothing on it changing. `main.xml` ties the button to the top of the
+   bar (`layout_anchor="@+id/navigation"`) and also makes it keep clear of the bar (`layout_dodgeInsetEdges="bottom"`, the
+   bar has `layout_insetEdge="bottom"`) with a margin of 16 dp. The two rules want the button in different places. Before
+   each frame `CoordinatorLayout.onChildViewsChanged()` puts it on the bar (`offsetChildToAnchor`), then lifts it off again
+   (`offsetChildByInset`), and each move asks for the next frame. In the method trace of run 51823865933 both moves are
+   there once in each of the 18 frames recorded. The cost on a phone, in battery or processor time, was not measured.
+   For the tests it was the most expensive defect of all: Espresso waits for an idle main thread before every action, and
+   on an emulator that draws slower than the display refreshes there is none. `EndlessRedraw` takes the second rule away
+   from the button in all tests but TC-025.1.
+
 ## Observations about VLC for Android
 
 - **The subtitle picker lists names without extensions.** `clip.srt` and `clip.ass` would both be "clip" there; the
