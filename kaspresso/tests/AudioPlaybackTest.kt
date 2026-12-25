@@ -19,6 +19,7 @@ import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.scenarios.PlayAudioTrack
 import org.videolan.vlc.kaspresso.screens.AudioPlayerScreen
 import org.videolan.vlc.kaspresso.screens.MainScreen
+import org.videolan.vlc.kaspresso.suites.Smoke
 import org.videolan.vlc.kaspresso.utils.PlaybackProbe
 import org.videolan.vlc.kaspresso.utils.TestMediaProvider
 import org.videolan.vlc.kaspresso.utils.awaitPlayback
@@ -78,6 +79,7 @@ class AudioPlaybackTest : KaspressoUITest() {
     @Story("Playback starts")
     @Severity(SeverityLevel.CRITICAL)
     @Description("TC-004.1: a tapped track opens the player, plays, and the player shows its title, time and length.")
+    @Smoke
     fun playerShowsTrackAndStartsPlaying() = playerTest {
         scenario(PlayAudioTrack(FIRST))
 

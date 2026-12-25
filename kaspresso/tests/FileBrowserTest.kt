@@ -12,6 +12,7 @@ import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.FileBrowserScreen
 import org.videolan.vlc.kaspresso.screens.MainBrowserScreen
 import org.videolan.vlc.kaspresso.screens.MainScreen
+import org.videolan.vlc.kaspresso.suites.Smoke
 import org.videolan.vlc.kaspresso.utils.ensureAppIsOpen
 
 /**
@@ -25,6 +26,7 @@ class FileBrowserTest : KaspressoUITest() {
     @Story("Root of the browser")
     @Severity(SeverityLevel.NORMAL)
     @Description("TC-008: Browse shows its three sections; the internal storage opens and Back returns to the root")
+    @Smoke
     fun fileBrowserNavigationWorks() = run {
         step("Open the app") { ensureAppIsOpen() }
 

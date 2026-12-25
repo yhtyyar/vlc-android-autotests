@@ -11,6 +11,7 @@ import org.junit.Test
 import org.videolan.vlc.gui.MainActivity
 import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.MainScreen
+import org.videolan.vlc.kaspresso.suites.Smoke
 import org.videolan.vlc.kaspresso.utils.dismissTransientDialogsIfPresent
 import org.videolan.vlc.kaspresso.utils.openAppFromLauncher
 
@@ -31,6 +32,7 @@ class AppLaunchTest : KaspressoUITest() {
     @Story("Start from the launcher")
     @Severity(SeverityLevel.BLOCKER)
     @Description("TC-001: A tap on the icon in the launcher opens the main screen with its five tabs")
+    @Smoke
     fun userLaunchesAppFromHomeScreen() = run {
         step("Go home, open the app list, tap the icon of VLC") { openAppFromLauncher() }
 

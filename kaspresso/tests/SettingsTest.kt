@@ -12,6 +12,7 @@ import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.screens.MainScreen
 import org.videolan.vlc.kaspresso.screens.MoreScreen
 import org.videolan.vlc.kaspresso.screens.SettingsScreen
+import org.videolan.vlc.kaspresso.suites.Smoke
 import org.videolan.vlc.kaspresso.utils.ensureAppIsOpen
 
 /** TC-007: the way into the settings and back. What the settings do: TC-013 … TC-015. */
@@ -23,6 +24,7 @@ class SettingsTest : KaspressoUITest() {
     @Story("The settings screen")
     @Severity(SeverityLevel.NORMAL)
     @Description("TC-007: Settings open from More, the list scrolls to its end and back, Back returns to More")
+    @Smoke
     fun settingsScreenOpensAndIsScrollable() = run {
         step("Open More, then Settings") {
             ensureAppIsOpen()

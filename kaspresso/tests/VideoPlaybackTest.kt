@@ -22,6 +22,7 @@ import org.videolan.vlc.kaspresso.scenarios.PlayVideo
 import org.videolan.vlc.kaspresso.scenarios.ShowVideoControls
 import org.videolan.vlc.kaspresso.screens.MainScreen
 import org.videolan.vlc.kaspresso.screens.PlayerScreen
+import org.videolan.vlc.kaspresso.suites.Smoke
 import org.videolan.vlc.kaspresso.utils.PlaybackProbe
 import org.videolan.vlc.kaspresso.utils.TestMediaProvider
 import org.videolan.vlc.kaspresso.utils.awaitPlayback
@@ -89,6 +90,7 @@ class VideoPlaybackTest : KaspressoUITest() {
     @Story("Playback starts")
     @Severity(SeverityLevel.CRITICAL)
     @Description("TC-003.1: a tapped video opens the player, plays, and the HUD shows title, seek bar, time and length.")
+    @Smoke
     fun videoStartsAndShowsHud() = playerTest {
         scenario(PlayVideo(VIDEO_NAME))
         scenario(ShowVideoControls())

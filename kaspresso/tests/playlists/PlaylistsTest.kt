@@ -24,6 +24,7 @@ import org.videolan.vlc.kaspresso.screens.MainScreen
 import org.videolan.vlc.kaspresso.screens.PlaylistSelectionBar
 import org.videolan.vlc.kaspresso.screens.PlaylistsScreen
 import org.videolan.vlc.kaspresso.screens.RenameDialogScreen
+import org.videolan.vlc.kaspresso.suites.Smoke
 import org.videolan.vlc.kaspresso.utils.BrowserFixture
 import org.videolan.vlc.kaspresso.utils.PlaylistFixture
 import org.videolan.vlc.kaspresso.utils.TestMediaProvider
@@ -58,6 +59,7 @@ class PlaylistsTest : KaspressoUITest() {
     @Story("Empty list")
     @Severity(SeverityLevel.MINOR)
     @Description("TC-020.1: Without playlists the tab says so")
+    @Smoke
     fun emptyListSaysSo() = playlistsTest().run {
         scenario(OpenPlaylists())
         step("No rows and an explanation instead") {

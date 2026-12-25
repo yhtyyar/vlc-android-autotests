@@ -13,6 +13,7 @@ import org.videolan.vlc.kaspresso.screens.MainBrowserScreen
 import org.videolan.vlc.kaspresso.screens.MainScreen
 import org.videolan.vlc.kaspresso.screens.MoreScreen
 import org.videolan.vlc.kaspresso.screens.PlaylistsScreen
+import org.videolan.vlc.kaspresso.suites.Smoke
 import org.videolan.vlc.kaspresso.utils.TestMediaProvider
 import org.videolan.vlc.kaspresso.utils.ensureAppIsOpen
 import org.videolan.vlc.kaspresso.utils.stepForEach
@@ -33,6 +34,7 @@ class NavigationTest : KaspressoUITest() {
     @Story("Tabs of the main screen")
     @Severity(SeverityLevel.BLOCKER)
     @Description("TC-002: Each tab is selected by a tap and shows its own content, the way back to Video included")
+    @Smoke
     fun switchingBetweenAllTabsWorksSmoothly() = prepare {
         // With an empty library VLC hides the video grid and the audio lists.
         TestMediaProvider.ensureVideo(this)
