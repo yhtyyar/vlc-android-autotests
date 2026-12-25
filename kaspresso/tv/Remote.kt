@@ -4,6 +4,7 @@ import android.view.KeyEvent
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiObject2
 import com.kaspersky.kaspresso.testcases.core.testcontext.BaseTestContext
+import org.videolan.vlc.kaspresso.KaspressoUITest
 
 /**
  * The remote control, and the one question a TV test keeps asking: what is focused now?
@@ -17,8 +18,13 @@ import com.kaspersky.kaspresso.testcases.core.testcontext.BaseTestContext
  */
 object Remote {
 
-    /** The node that has focus right now, or null while nothing has it (a window change, a dialog opening). */
-    fun focused(test: BaseTestContext): UiObject2? = test.device.uiDevice.findObject(By.focused(true))
+    /**
+     * The node of VLC that has focus right now, or null while none has it (a window change, a dialog opening). Of VLC
+     * only: any window can hold a focused node, the navigation bar of a phone always does, and "something is focused"
+     * would be true with the focus of the app lost.
+     */
+    fun focused(test: BaseTestContext): UiObject2? =
+        test.device.uiDevice.findObject(By.pkg(KaspressoUITest.VLC_PACKAGE).focused(true))
 
     /**
      * Waits until something is focused and returns a short description of it: the text of the node or of its

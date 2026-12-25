@@ -1,6 +1,7 @@
 package org.videolan.vlc.kaspresso.utils
 
 import android.support.v4.media.session.PlaybackStateCompat
+import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import com.kaspersky.kaspresso.testcases.core.testcontext.BaseTestContext
 import org.videolan.medialibrary.interfaces.Medialibrary
@@ -107,6 +108,36 @@ fun BaseTestContext.awaitPlayback(what: String, timeoutMs: Long = 10_000, ok: (P
         if (snap == null || !ok(snap)) throw AssertionError("Playback service: $what; last state: $snap")
         snap
     }
+
+/** Where [fileName] was at a moment of the test, see [awaitPlayingOnFrom]. */
+class PlaybackMark(val fileName: String, val playedToMs: Long, val takenAtMs: Long)
+
+/**
+ * Moves the track to the middle of nowhere and remembers the place. Minutes from the start on purpose: right after
+ * the start "it plays on from where it was" and "it started again from zero" are the same two seconds, and a test
+ * that cannot tell them apart proves nothing.
+ */
+fun BaseTestContext.markPlayback(fileName: String, atMs: Long = 120_000): PlaybackMark {
+    PlaybackProbe.seekTo(atMs)
+    val snap = awaitTrackPlaying(fileName, fromMs = atMs)
+    return PlaybackMark(fileName, snap.playerTimeMs, SystemClock.elapsedRealtime())
+}
+
+/**
+ * The same file plays on from [mark]: past the place, and no further than the time that has gone by since allows. An
+ * interruption may take the player's time away, never give it any, so a pause in between only makes the window wider.
+ */
+fun BaseTestContext.awaitPlayingOnFrom(mark: PlaybackMark, timeoutMs: Long = 20_000): PlaybackProbe.Snap =
+    awaitPlayback("${mark.fileName} plays on from ${mark.playedToMs} ms", timeoutMs) {
+        val latest = mark.playedToMs + SystemClock.elapsedRealtime() - mark.takenAtMs + CLOCK_TOLERANCE_MS
+        it.loadedFile == mark.fileName && it.playing && it.playerTimeMs in mark.playedToMs + ADVANCE_MS..latest
+    }
+
+/** How much further the track must have played for "it goes on" to mean anything. */
+private const val ADVANCE_MS = 500L
+
+/** libvlc reports its time in steps, and it may be ahead of the clock of the test by one. */
+private const val CLOCK_TOLERANCE_MS = 1_000L
 
 /**
  * Waits until [fileName] is really the track being played, at [fromMs] or later.

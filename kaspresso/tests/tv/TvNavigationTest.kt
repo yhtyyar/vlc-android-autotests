@@ -9,6 +9,7 @@ import io.qameta.allure.kotlin.SeverityLevel
 import io.qameta.allure.kotlin.Story
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import com.kaspersky.kaspresso.testcases.core.testcontext.TestContext
@@ -30,21 +31,28 @@ import org.videolan.vlc.kaspresso.tv.TvUITest
 @Feature("Android TV")
 class TvNavigationTest : TvUITest() {
 
+    private companion object {
+        /** The home screen has at least Video, Audio, Browsing and Other, whatever the library holds. */
+        const val ROWS_DOWN = 3
+    }
+
     /** Read from the app's own resources, so the test does not depend on the emulator's language. */
     private val settingsLabel: String by lazy { context.getString(R.string.preferences) }
 
     @Test
     @Story("Home screen")
     @Severity(SeverityLevel.BLOCKER)
-    @Description("TC-101: the leanback home screen opens with its rows and something holds the focus.")
+    @Description("TC-101: the leanback home screen opens with its rows and the focus on its first section, Video.")
     fun homeScreenOpensWithFocus() = run {
         step("Wait for the TV home screen") {
             TvMainScreen.awaitLoaded(this)
             device.screenshots.take("tv_home")
         }
-        step("Something holds the focus") {
-            val focused = Remote.awaitFocusLabel(this)
-            assertTrue("the home screen opened with nothing focused", focused.isNotBlank())
+        step("The focus is in the headers, on the first section") {
+            flakySafely {
+                assertTrue("the focus is not in the headers", TvMainScreen.headersAreFocused(this))
+                assertEquals(context.getString(R.string.video), Remote.awaitFocusLabel(this))
+            }
         }
     }
 
@@ -52,33 +60,26 @@ class TvNavigationTest : TvUITest() {
     @Story("D-pad")
     @Severity(SeverityLevel.CRITICAL)
     @Description(
-        "TC-102: walking down the rows with the D-pad never leaves the screen without a focused element, " +
-            "and the focus really moves instead of standing still."
+        "TC-102: Right goes from the headers into the rows of cards, and every Down after it lands on a card of " +
+            "the next row: the focus neither leaves the rows nor stands still."
     )
     fun dpadWalksTheRowsWithoutLosingFocus() = run {
         step("Wait for the TV home screen") { TvMainScreen.awaitLoaded(this) }
-
-        // Collected into a list declared here: Kaspresso's step() is a reporting block, not an expression
-        // whose value can be taken.
-        val visited = mutableListOf<String>()
-        step("Press Down five times and note what is focused after each press") {
-            visited += Remote.awaitFocusLabel(this)
-            visited += Remote.pressRepeatedly(this, Key.DOWN, 5)
+        step("Right takes the focus into the first row") {
+            Remote.press(this, Key.RIGHT)
+            flakySafely { assertTrue("the focus is not in the rows", TvMainScreen.rowsAreFocused(this)) }
         }
-
-        step("Every press left something focused") {
-            visited.forEachIndexed { i, label ->
-                assertTrue("press $i left the screen with nothing focused", label.isNotBlank())
+        repeat(ROWS_DOWN) { press ->
+            step("Down, ${press + 1} of $ROWS_DOWN: the focus is on a card of another row") {
+                val before = Remote.awaitFocusLabel(this)
+                Remote.pressOnly(this, Key.DOWN)
+                flakySafely {
+                    assertTrue("the focus left the rows", TvMainScreen.rowsAreFocused(this))
+                    assertNotEquals("the focus did not move", before, Remote.awaitFocusLabel(this))
+                }
             }
         }
-        step("The focus did move") {
-            // The last row of the home screen keeps the focus when Down has nowhere left to go, so what is
-            // asserted is that the walk is not stuck from the start, not that every single press changes it.
-            assertTrue(
-                "the focus never moved while walking down the rows: $visited",
-                visited.distinct().size > 1
-            )
-        }
+        device.screenshots.take("tv_rows_walked")
     }
 
     @Test

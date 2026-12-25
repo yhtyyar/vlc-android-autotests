@@ -16,7 +16,9 @@ import org.videolan.vlc.kaspresso.utils.AdbServerSupport
 import org.videolan.vlc.kaspresso.utils.PlaybackProbe
 import org.videolan.vlc.kaspresso.utils.TestMediaProvider
 import org.videolan.vlc.kaspresso.utils.awaitPlayback
-import org.videolan.vlc.kaspresso.utils.awaitTrackPlaying
+import org.videolan.vlc.kaspresso.utils.PlaybackMark
+import org.videolan.vlc.kaspresso.utils.awaitPlayingOnFrom
+import org.videolan.vlc.kaspresso.utils.markPlayback
 
 /**
  * TC-012: a call comes in over the player, and the player comes back when the call is over.
@@ -40,9 +42,6 @@ class IncomingCallTest : KaspressoUITest() {
 
         /** The emulator's own second line; any number does, this is the one the console examples use. */
         const val CALLER = "5556"
-
-        /** How much further the track must play for "it goes on" to mean anything. */
-        const val ADVANCE_MS = 500L
     }
 
     private fun callTest(steps: TestContext<Unit>.() -> Unit) = before {
@@ -60,38 +59,33 @@ class IncomingCallTest : KaspressoUITest() {
     @Severity(SeverityLevel.CRITICAL)
     @Description(
         "TC-012: an incoming call over the audio player stops the playback, and when the call is over the " +
-            "player is back on screen with the same track, which plays on."
+            "same track plays on by itself from the same place, with the player on screen."
     )
     fun anIncomingCallStopsThePlayerAndThePlayerComesBack() {
         AdbServerSupport.require("device.phone (the emulator console)")
         callTest {
             scenario(PlayAudioTrack(TRACK))
-            var playedTo = 0L
+            lateinit var mark: PlaybackMark
 
             step("The phone rings while the track plays") {
-                playedTo = PlaybackProbe.snapshot()!!.playerTimeMs
+                mark = markPlayback(TRACK)
                 device.phone.emulateCall(CALLER)
                 awaitPlayback("the player gives the audio up to the call", timeoutMs = 20_000) { !it.playing }
                 device.screenshots.take("call_over_player")
             }
 
-            step("The call is over and VLC is in front again, with the same track") {
+            // Nothing is launched and nothing is pressed from here on: coming back is what the app has to do itself.
+            step("The call is over: the track plays on by itself from where the call interrupted it") {
                 device.phone.cancelCall(CALLER)
-                device.apps.launch(VLC_PACKAGE)
+                awaitPlayingOnFrom(mark)
+            }
+
+            step("VLC is in front with its player on screen") {
                 flakySafely(timeoutMs = 20_000) {
                     assertEquals("VLC is not the app in front", VLC_PACKAGE, device.uiDevice.currentPackageName)
                 }
                 AudioPlayerScreen.playerContainer.isDisplayed()
-                awaitPlayback("the call left the track loaded") { it.loadedFile == TRACK }
                 device.screenshots.take("call_over_player_back")
-            }
-
-            step("The track plays on from where the call interrupted it") {
-                // Whether the service takes the audio back by itself after a transient loss is up to the app;
-                // what the user does when it does not is press Play, so the test does the same.
-                if (PlaybackProbe.snapshot()?.playing != true) AudioPlayerScreen.playPauseButton.click()
-                awaitTrackPlaying(TRACK, fromMs = playedTo + ADVANCE_MS)
-                device.screenshots.take("call_playback_resumed")
             }
         }
     }

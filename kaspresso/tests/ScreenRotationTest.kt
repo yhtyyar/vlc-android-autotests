@@ -19,7 +19,9 @@ import org.videolan.vlc.kaspresso.screens.AudioPlayerScreen
 import org.videolan.vlc.kaspresso.utils.AdbServerSupport
 import org.videolan.vlc.kaspresso.utils.PlaybackProbe
 import org.videolan.vlc.kaspresso.utils.TestMediaProvider
-import org.videolan.vlc.kaspresso.utils.awaitTrackPlaying
+import org.videolan.vlc.kaspresso.utils.PlaybackMark
+import org.videolan.vlc.kaspresso.utils.awaitPlayingOnFrom
+import org.videolan.vlc.kaspresso.utils.markPlayback
 
 /**
  * TC-010: the screen is turned while a track plays, and turned back.
@@ -34,8 +36,7 @@ import org.videolan.vlc.kaspresso.utils.awaitTrackPlaying
  * The turn itself is Kaspresso's `device.exploit` when the host-side ADB server is declared
  * ([AdbServerSupport]) and UiAutomator when it is not; both end up setting the rotation of the display, so the
  * test runs either way. What is asserted is the same in both cases: the app is laid out in the other
- * orientation, the playback service keeps playing the same file past where it was, and the player is still on
- * screen.
+ * orientation, the playback service plays the same file on from the same place, and the player is still on screen.
  */
 @Epic("VLC Android")
 @Feature("Interruptions")
@@ -43,9 +44,6 @@ class ScreenRotationTest : KaspressoUITest() {
 
     private companion object {
         const val TRACK = "sample_audio.mp3"
-
-        /** How much further the track must have played for "it kept playing" to mean anything. */
-        const val ADVANCE_MS = 500L
     }
 
     /** The playback service outlives the activity, and so does a frozen rotation: both are put back here. */
@@ -68,17 +66,17 @@ class ScreenRotationTest : KaspressoUITest() {
         scenario(PlayAudioTrack(TRACK))
 
         step("Turn the screen while the track plays") {
-            val playedTo = PlaybackProbe.snapshot()!!.playerTimeMs
+            val mark = markPlayback(TRACK)
             turnScreen()
             device.screenshots.take("rotation_turned")
-            assertThePlayerKeptPlaying(playedTo)
+            assertThePlayerKeptPlaying(mark)
         }
 
         step("Turn the screen back") {
-            val playedTo = PlaybackProbe.snapshot()!!.playerTimeMs
+            val mark = markPlayback(TRACK, atMs = 240_000)
             turnScreen()
             device.screenshots.take("rotation_turned_back")
-            assertThePlayerKeptPlaying(playedTo)
+            assertThePlayerKeptPlaying(mark)
         }
     }
 
@@ -110,9 +108,9 @@ class ScreenRotationTest : KaspressoUITest() {
         }
     }
 
-    /** The service plays the same file, past [playedToMs], and the player is still on screen. */
-    private fun BaseTestContext.assertThePlayerKeptPlaying(playedToMs: Long) {
-        val snap = awaitTrackPlaying(TRACK, fromMs = playedToMs + ADVANCE_MS)
+    /** The service plays the same file on from [mark], and the player is still on screen. */
+    private fun BaseTestContext.assertThePlayerKeptPlaying(mark: PlaybackMark) {
+        val snap = awaitPlayingOnFrom(mark)
         assertEquals("turning the screen must not change the queue", 1, snap.queue)
         AudioPlayerScreen.playerContainer.isDisplayed()
     }

@@ -79,6 +79,10 @@ object TvMainScreen {
         return cards.last()
     }
 
+    /** True while a card of one of the rows holds the focus. */
+    fun rowsAreFocused(test: BaseTestContext): Boolean =
+        test.device.uiDevice.findObject(rowsDock)?.findObject(By.focused(true)) != null
+
     /** True while the headers column holds the focus (the remote went left out of the rows). */
     fun headersAreFocused(test: BaseTestContext): Boolean {
         val headers = test.device.uiDevice.findObject(headersDock) ?: return false

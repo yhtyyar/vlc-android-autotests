@@ -36,9 +36,9 @@ class TvFocusTrapTest : TvUITest() {
         step("Wait for the TV home screen") { TvMainScreen.awaitLoaded(this) }
 
         step("Press Right twenty times: the end of a row is not a dead end") {
-            Remote.pressRepeatedly(this, Key.RIGHT, 20).forEachIndexed { i, label ->
-                assertTrue("press $i to the right left the screen with nothing focused", label.isNotBlank())
-            }
+            // Remote.press fails by itself when nothing of VLC is focused after the key.
+            Remote.pressRepeatedly(this, Key.RIGHT, 20)
+            assertTrue("after twenty presses the focus is not in the rows", TvMainScreen.rowsAreFocused(this))
         }
 
         step("A mixed burst of keys leaves the focus somewhere sensible") {

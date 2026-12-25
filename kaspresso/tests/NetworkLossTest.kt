@@ -142,7 +142,8 @@ class NetworkLossTest : KaspressoUITest() {
     private fun BaseTestContext.awaitStalledPlayback() {
         var previous: Long? = null
         flakySafely(timeoutMs = STALL_TIMEOUT_MS, intervalMs = STALL_POLL_MS) {
-            val now = PlaybackProbe.snapshot()?.playerTimeMs ?: -1L
+            // No service is not "standing still": the app must survive the loss of the network, not fall over.
+            val now = checkNotNull(PlaybackProbe.snapshot()) { "the playback service is gone" }.playerTimeMs
             val stalled = now == previous
             previous = now
             if (!stalled) throw AssertionError("The stream still moves without a network, now at $now ms")
