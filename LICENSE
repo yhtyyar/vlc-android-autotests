@@ -1,13 +1,3 @@
-NOTICE
-
-The tests in this repository are written for VLC for Android
-(https://code.videolan.org/videolan/vlc-android), Copyright (C) VideoLAN and
-contributors, which is licensed under GPL-2.0-or-later. They are built against
-that code base and distributed under the same terms. This repository is not
-affiliated with or endorsed by VideoLAN.
-
-----------------------------------------------------------------------
-
                     GNU GENERAL PUBLIC LICENSE
                        Version 2, June 1991
 
