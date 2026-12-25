@@ -4,6 +4,7 @@ import android.view.View
 import androidx.test.platform.app.InstrumentationRegistry
 import com.kaspersky.components.kautomator.component.text.UiButton
 import com.kaspersky.kaspresso.screens.KScreen
+import io.github.kakaocup.kakao.common.builders.ViewBuilder
 import io.github.kakaocup.kakao.common.views.KView
 import io.github.kakaocup.kakao.recycler.KRecyclerItem
 import io.github.kakaocup.kakao.recycler.KRecyclerView
@@ -33,14 +34,23 @@ object FileBrowserScreen : KScreen<FileBrowserScreen>() {
 
     fun assertTitle(title: String) = MainScreen.toolbar.hasDescendant { withText(title) }
 
-    /** Scrolls to the row of this file or folder and returns it. */
-    fun row(name: String, checks: BrowserRow.() -> Unit = {}): BrowserRow =
-        fileList.childWith<BrowserRow> {
+    /**
+     * Scrolls to the row of this file or folder and returns it; the row has to be there.
+     *
+     * The scroll is a step of its own, so that Kaspresso repeats it while the folder is being read. `childWith` scrolls
+     * too, but once and without a word when the row is not there yet, and then a tap waits in vain for a row that is
+     * below the edge of the list (the file picker is a small window, run 51753735999).
+     */
+    fun row(name: String, checks: BrowserRow.() -> Unit = {}): BrowserRow {
+        val isTheRow: ViewBuilder.() -> Unit = {
             withDescendant {
                 withId(R.id.title)
                 withText(name)
             }
-        }.apply(checks)
+        }
+        fileList.scrollTo(isTheRow)
+        return fileList.childWith<BrowserRow>(isTheRow).apply(checks)
+    }
 
     /** The whole list: these names, in this order, and nothing else. */
     fun assertRows(vararg names: String) {
