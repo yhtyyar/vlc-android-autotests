@@ -2,6 +2,7 @@ package org.videolan.vlc.kaspresso.screens
 
 import android.view.View
 import androidx.test.platform.app.InstrumentationRegistry
+import com.kaspersky.components.kautomator.component.text.UiButton
 import com.kaspersky.kaspresso.screens.KScreen
 import io.github.kakaocup.kakao.common.views.KView
 import io.github.kakaocup.kakao.recycler.KRecyclerItem
@@ -59,7 +60,9 @@ object BrowserSelectionBar : KScreen<BrowserSelectionBar>() {
 
     val info = KView { withId(R.id.action_mode_file_info) }
     val play = KView { withId(R.id.action_mode_file_play) }
-    val delete = KView { withId(R.id.action_mode_file_delete) }
+
+    /** Opens [DeleteDialogScreen], see there why this one is not tapped through Espresso. */
+    val delete = UiButton { withId(R.id.action_mode_file_delete) }
     val addToPlaylist = KView { withId(R.id.action_mode_file_add_playlist) }
 
     private val title = KTextView { withId(androidx.appcompat.R.id.action_bar_title); isDisplayed() }

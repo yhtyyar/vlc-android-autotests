@@ -17,6 +17,7 @@ import org.videolan.vlc.kaspresso.screens.SettingsScreen
 import org.videolan.vlc.kaspresso.settings.SettingsSection
 import org.videolan.vlc.kaspresso.settings.Toggle
 import org.videolan.vlc.kaspresso.utils.AppSettingsSnapshot
+import org.videolan.vlc.kaspresso.utils.setDrawingOverApps
 import org.videolan.vlc.kaspresso.utils.stepForEach
 
 /**
@@ -70,10 +71,17 @@ class SettingsTogglesTest : KaspressoUITest() {
     @Description("TC-013.6: Every checkbox: the default, a tap, the value is kept after leaving the settings")
     fun castingTogglesAreSaved() = everyToggleIsSaved(SettingsSection.CASTING)
 
-    private fun everyToggleIsSaved(section: SettingsSection) = prepare {
+    /**
+     * "Use custom picture-in-picture popup" opens the system settings when VLC may not draw over other apps, so the
+     * permission is given for the time of the test. The other settings do not look at it.
+     */
+    private fun everyToggleIsSaved(section: SettingsSection) = before {
+        setDrawingOverApps(allowed = true)
         AppSettingsSnapshot.reset(context, section)
         // The first screen is already open with the old values.
         reopenStartActivity()
+    }.after {
+        setDrawingOverApps(allowed = false)
     }.run {
         scenario(OpenSettingsSection(section))
 

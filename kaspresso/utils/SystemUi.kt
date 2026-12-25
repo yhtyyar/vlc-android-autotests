@@ -57,3 +57,9 @@ fun BaseTestContext.releaseRotation() {
     turnScreen(toLandscape = false)
     if (AdbServerSupport.declared) device.exploit.setAutoRotationEnabled(true) else device.uiDevice.unfreezeRotation()
 }
+
+/** The "Display over other apps" permission. Not given on a fresh install. */
+fun BaseTestContext.setDrawingOverApps(allowed: Boolean) {
+    val mode = if (allowed) "allow" else "default"
+    device.uiDevice.executeShellCommand("appops set --uid $VLC_PACKAGE SYSTEM_ALERT_WINDOW $mode")
+}

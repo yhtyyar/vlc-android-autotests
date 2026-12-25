@@ -55,7 +55,7 @@ class SettingsDependenciesTest : KaspressoUITest() {
     @Test
     @Story("Switching the history off")
     @Severity(SeverityLevel.CRITICAL)
-    @Description("TC-015.2: The history goes off only after a confirmation; Cancel changes nothing")
+    @Description("TC-015.2: The history goes off only after a confirmation; while it is on, both play queues are saved and locked")
     fun historyIsSwitchedOffOnlyAfterConfirmation() = run {
         val queues = listOf(R.string.video_resume_playback_title, R.string.audio_resume_playback_title)
 
@@ -66,30 +66,36 @@ class SettingsDependenciesTest : KaspressoUITest() {
             }
             ConfirmDialogScreen.message.hasText(R.string.playback_history_warning)
         }
-        step("Cancel: nothing has changed") {
+        step("Cancel: nothing has changed; with the history on, both play queues are saved and locked") {
             ConfirmDialogScreen {
                 cancel.click()
                 message.doesNotExist()
             }
             SettingsScreen.row(R.string.playback_history_title).assertChecked(true)
-            queues.forEach(::assertRowEnabled)
+            queues.forEach(::assertLockedOn)
         }
-        step("Tap again and accept: the history is off and the play queue settings are not available") {
+        step("Tap again and accept: the history is off and the play queues can be switched") {
             SettingsScreen.row(R.string.playback_history_title).click()
             ConfirmDialogScreen {
                 accept.click()
                 message.doesNotExist()
             }
             SettingsScreen.row(R.string.playback_history_title).assertChecked(false)
-            queues.forEach(::assertRowDisabled)
-        }
-        step("On again: no question this time, and both play queue settings are back on") {
-            SettingsScreen.row(R.string.playback_history_title).click()
-            SettingsScreen.row(R.string.playback_history_title).assertChecked(true)
             queues.forEach { title ->
                 assertRowEnabled(title)
                 SettingsScreen.row(title).assertChecked(true)
             }
+        }
+        step("Stop saving the video play queue") {
+            SettingsScreen.row(R.string.video_resume_playback_title) {
+                click()
+                assertChecked(false)
+            }
+        }
+        step("History on again: no question this time, both play queues are saved and locked again") {
+            SettingsScreen.row(R.string.playback_history_title).click()
+            SettingsScreen.row(R.string.playback_history_title).assertChecked(true)
+            queues.forEach(::assertLockedOn)
         }
     }
 
@@ -119,6 +125,11 @@ class SettingsDependenciesTest : KaspressoUITest() {
     }
 
     private fun assertRowEnabled(@StringRes title: Int) = SettingsScreen.row(title).title.isEnabled()
+
+    private fun assertLockedOn(@StringRes title: Int) {
+        assertRowDisabled(title)
+        SettingsScreen.row(title).assertChecked(true)
+    }
 
     private fun assertRowDisabled(@StringRes title: Int) = SettingsScreen.row(title).title.isDisabled()
 }

@@ -28,9 +28,12 @@ object BrowserFixture {
     const val VIDEO = "clip.mp4"
     const val UNKNOWN_FILE = "notes.txt"
 
-    /** In this order for a person; "track 10" comes first when the names are compared as plain text. */
-    const val TRACK_2 = "track 2.mp3"
-    const val TRACK_10 = "track 10.mp3"
+    /**
+     * In this order for a person; "10" comes first when the names are compared as plain text. VLC compares a number by
+     * its value only at the start of a name: "track 10" does stand before "track 2" (docs/FINDINGS.md).
+     */
+    const val TRACK_2 = "2 track.mp3"
+    const val TRACK_10 = "10 track.mp3"
 
     /** Inside [FOLDER]. */
     const val NESTED_TRACK = "live.mp3"

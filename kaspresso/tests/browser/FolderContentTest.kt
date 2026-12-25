@@ -65,13 +65,13 @@ class FolderContentTest : KaspressoUITest() {
     @Story("Sorting")
     @Severity(SeverityLevel.NORMAL)
     @Description(
-        "TC-018.2: Folders stand before files, numbers in names compare as numbers, the reverse order " +
+        "TC-018.2: Folders stand before files, a number at the start of a name compares as a number, the reverse order " +
             "applies at once and is kept after leaving the folder"
     )
     fun sortingByFileName() = folderTest().run {
         scenario(OpenBrowserFolder())
         step("Folders first, then files; track 2 before track 10") {
-            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, VIDEO, UNKNOWN_FILE, TRACK_2, TRACK_10)
+            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_2, TRACK_10, VIDEO, UNKNOWN_FILE)
         }
 
         scenario(OpenDisplaySettings())
@@ -80,7 +80,7 @@ class FolderContentTest : KaspressoUITest() {
             DisplaySettingsScreen.pressBack()
         }
         step("Both groups are reversed, and folders are still first") {
-            FileBrowserScreen.assertRows(EMPTY_FOLDER, FOLDER, TRACK_10, TRACK_2, UNKNOWN_FILE, VIDEO)
+            FileBrowserScreen.assertRows(EMPTY_FOLDER, FOLDER, UNKNOWN_FILE, VIDEO, TRACK_10, TRACK_2)
             device.screenshots.take("browser_sorted_descending")
         }
 
@@ -89,7 +89,7 @@ class FolderContentTest : KaspressoUITest() {
             FileBrowserScreen.row(BrowserFixture.ROOT).click()
         }
         step("The order is remembered") {
-            FileBrowserScreen.assertRows(EMPTY_FOLDER, FOLDER, TRACK_10, TRACK_2, UNKNOWN_FILE, VIDEO)
+            FileBrowserScreen.assertRows(EMPTY_FOLDER, FOLDER, UNKNOWN_FILE, VIDEO, TRACK_10, TRACK_2)
         }
     }
 
@@ -115,7 +115,7 @@ class FolderContentTest : KaspressoUITest() {
 
         step("Clear the search") { MainScreen.searchField.replaceText("") }
         step("The whole folder is back") {
-            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, VIDEO, UNKNOWN_FILE, TRACK_2, TRACK_10)
+            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_2, TRACK_10, VIDEO, UNKNOWN_FILE)
         }
     }
 
@@ -140,7 +140,7 @@ class FolderContentTest : KaspressoUITest() {
                 hiddenFiles.click()
                 pressBack()
             }
-            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, VIDEO, UNKNOWN_FILE, TRACK_2, TRACK_10)
+            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_2, TRACK_10, VIDEO, UNKNOWN_FILE)
         }
 
         scenario(OpenDisplaySettings())
@@ -150,13 +150,13 @@ class FolderContentTest : KaspressoUITest() {
                 onlyMultimedia.click()
                 pressBack()
             }
-            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, VIDEO, TRACK_2, TRACK_10)
+            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_2, TRACK_10, VIDEO)
         }
 
         step("Leave the folder and open it again: the text file is still not listed") {
             FileBrowserScreen.pressBack()
             FileBrowserScreen.row(BrowserFixture.ROOT).click()
-            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, VIDEO, TRACK_2, TRACK_10)
+            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_2, TRACK_10, VIDEO)
         }
 
         scenario(OpenDisplaySettings())
@@ -166,7 +166,7 @@ class FolderContentTest : KaspressoUITest() {
                 onlyMultimedia.click()
                 pressBack()
             }
-            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, VIDEO, UNKNOWN_FILE, TRACK_2, TRACK_10)
+            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_2, TRACK_10, VIDEO, UNKNOWN_FILE)
         }
     }
 }

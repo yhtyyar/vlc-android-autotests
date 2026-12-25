@@ -41,6 +41,9 @@ fun isNavigationTab(@IdRes menuItemId: Int): Matcher<View> = allOf(
 private fun isInsideShownContainer(@IdRes containerId: Int): Matcher<View> =
     isDescendantOfA(allOf(withId(containerId), isDisplayed()))
 
+/** Matches a view with one of these ids: the same thing on screen can be one of two views, depending on the content. */
+fun hasAnyId(@IdRes vararg ids: Int): Matcher<View> = anyOf(ids.map { withId(it) })
+
 /**
  * Matches a row of the TRACKS list by file name. The content description of a row is rich and unique
  * ("Audio track: sample_audio.mp3, Duration: ..."); the comma matters, "sample_audio_2.mp3" also starts

@@ -147,8 +147,10 @@ abstract class KaspressoUITest : TestCase(KaspressoConfig.builder) {
 
     @Before
     fun baseSetUp() {
-        IdlingPolicies.setMasterPolicyTimeout(3, TimeUnit.MINUTES)
-        IdlingPolicies.setIdlingResourceTimeout(3, TimeUnit.MINUTES)
+        // A minute, not more: an interaction that waits for idle is retried by Kaspresso, and with three minutes a dialog
+        // that never stops drawing (DeleteDialogScreen) cost a test more than six.
+        IdlingPolicies.setMasterPolicyTimeout(1, TimeUnit.MINUTES)
+        IdlingPolicies.setIdlingResourceTimeout(1, TimeUnit.MINUTES)
 
         @Suppress("DEPRECATION")
         if (!wakeLock.isHeld) {

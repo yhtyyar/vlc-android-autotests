@@ -37,7 +37,7 @@ class AppSettingsSnapshot private constructor(private val values: Map<String, An
     companion object {
         /** Changed by the tests, but not in [SettingsSection]: set directly, or covered by a test of their own. */
         private val OTHER_KEYS = listOf(
-            "playback_history", "audio_resume_playback", "app_theme", "set_locale",
+            "playback_history", "video_resume_playback", "audio_resume_playback", "app_theme", "set_locale",
             "enable_seek_buttons", "video_hud_timeout",
             "browser_show_only_multimedia", "browser_show_hidden_files", "BrowserModel", "BrowserModel_desc",
         )

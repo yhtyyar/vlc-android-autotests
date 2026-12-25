@@ -28,12 +28,11 @@ data class Choice(
  */
 enum class SettingsSection(@StringRes val row: Int?, val toggles: List<Toggle>, val choices: List<Choice>) {
 
-    /** The first screen. Playback history and the audio play queue ask for a confirmation, see SettingsDependenciesTest. */
+    /** The first screen. Playback history and the two play queues depend on each other, see SettingsDependenciesTest. */
     MAIN(
         row = null,
         toggles = listOf(
             Toggle("auto_rescan", R.string.auto_rescan, default = true),
-            Toggle("video_resume_playback", R.string.video_resume_playback_title, default = true),
         ),
         choices = listOf(
             Choice(

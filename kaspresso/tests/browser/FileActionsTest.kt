@@ -74,7 +74,8 @@ class FileActionsTest : KaspressoUITest() {
         stepForEach(menus, { "The menu of \"${it.row}\" has ${it.options.size} options" }) { menu ->
             FileBrowserScreen.row(menu.row).more.click()
             ContextSheetScreen {
-                title.hasText(menu.row)
+                // The name of the media, which for a video is the file name without the extension.
+                title.containsText(menu.row.substringBefore('.'))
                 assertOptions(*menu.options)
                 device.screenshots.take("browser_menu_${menu.row.substringBefore('.').replace(' ', '_')}")
                 pressBack()
@@ -139,9 +140,9 @@ class FileActionsTest : KaspressoUITest() {
         scenario(OpenBrowserFolder())
         step("Choose Delete and change your mind") {
             FileBrowserScreen.row(TRACK_2).more.click()
-            ContextSheetScreen.choose(R.string.delete)
+            ContextSheetScreen.chooseDelete()
             DeleteDialogScreen {
-                question.hasText(context.getString(R.string.confirm_delete, TRACK_2))
+                assertAsksAbout(TRACK_2.substringBefore('.'))
                 cancel.click()
             }
             FileBrowserScreen.row(TRACK_2).isDisplayed()
@@ -149,11 +150,11 @@ class FileActionsTest : KaspressoUITest() {
         }
         step("Choose Delete and confirm") {
             FileBrowserScreen.row(TRACK_2).more.click()
-            ContextSheetScreen.choose(R.string.delete)
+            ContextSheetScreen.chooseDelete()
             DeleteDialogScreen.delete.click()
         }
         step("The file is gone from the list and from the storage, the others are not") {
-            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, VIDEO, UNKNOWN_FILE, TRACK_10)
+            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, TRACK_10, VIDEO, UNKNOWN_FILE)
             flakySafely { assertFalse("the file is still on the storage", BrowserFixture.file(TRACK_2).exists()) }
         }
     }
@@ -174,7 +175,7 @@ class FileActionsTest : KaspressoUITest() {
         }
         step("The question counts the files") {
             DeleteDialogScreen {
-                question.hasText(context.getString(R.string.confirm_delete_files, "2"))
+                assertAsksAbout(context.getString(R.string.confirm_delete_files, 2))
                 delete.click()
             }
         }
