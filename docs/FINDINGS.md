@@ -5,8 +5,46 @@ and later on the GitHub Actions emulator (Pixel 5 profile, API 30, Google APIs i
 They describe VLC for Android at the pinned upstream commit and the test-infrastructure
 pitfalls I hit. Each item was confirmed from a UI dump, a stack trace or logcat, not guessed.
 
+## Defects of VLC the tests keep an eye on
+
+All of them are in the pinned upstream commit and were seen on the API 30 emulator of GitHub Actions. All but the seventh
+have a test with `knownDefect(...)`: the check runs every time, the test ends as skipped while the defect is there and
+fails once VLC is fixed. The names below are the ones in the reports. None of this has been reported to VideoLAN yet, and
+I have not looked for existing issues.
+
+1. **Hidden files come back after going up and into the folder again** (TC-018.9). Turn "Show hidden files" off in a
+   folder: the hidden file goes. Go up and open the folder again: it is back, with the setting still off.
+   `BrowserProvider.fetch()` shows a list saved in `prefetchLists`, read before the setting was changed.
+2. **Files stay hidden after the multimedia filter is turned off** (TC-018.10). Open a folder with "Show only multimedia
+   files" on and turn it off: other files do not appear. `BrowserProvider.initBrowser()` calls
+   `setIgnoreFileTypes(".")` only when the browser is created, and `updateShowAllFiles()` refreshes with the old one.
+3. **Selected playlists are counted as zero** (TC-020.10). Select two playlists: the bar says 0.
+   `fillActionMode()` in `UiTools.kt` counts tracks, albums, artists, video groups and folders and has no branch for
+   `Playlist`. `Genre` has none either; that one I only read in the code.
+4. **A folder that was just added has no menu** (TC-017.3). Settings, Media library folders, add a custom path: its row has
+   no menu, so it cannot be removed before the screen is opened again. `StorageBrowserAdapter` keeps the list of
+   custom folders in `customDirsLocation` and does not read it again after a folder was added.
+5. **Tab titles are cut off in seven translations** (TC-022.3). On a screen 392 dp wide Playlists becomes "Listes de le…" in
+   French and "Wiedergabe…" in German; also in Catalan, Czech, Hebrew, Hungarian and Romanian. The other nine
+   complete translations and Russian fit, and the test fails if one of them stops fitting.
+6. **Crash when a selection is saved to a playlist that already has one of the tracks** (TC-022.4). For one duplicate
+   `SavePlaylistDialog` passes only the name of the playlist to `duplicate_three_options_secondary`. Languages without a
+   singular have one form, "%d … %s", so `getQuantityString` throws `IllegalFormatException`. The test makes the same
+   call: it throws in 17 of the translations (`co hi id in ja km ko lo ms my sat th tt vi zgh-MA zh-CN zh-TW`). I have
+   not reproduced it through the screens: an exception there would end the process the tests live in.
+7. **The delete dialog never stops drawing when animations are off.** `ConfirmDeleteDialog` starts its animation again
+   from `onAnimationEnd`. With the animator scale at 0, which is also what "Remove animations" in the accessibility
+   settings does, it ends at once, so it is restarted every frame. Espresso cannot get an idle main thread there;
+   `DeleteDialogScreen` works through UiAutomator. The cost for the battery was not measured.
+8. **The subtitle picker says that there are no media files** (TC-021.3). Pick a subtitle file for a video and open a
+   folder that has none, but has a track: "No media files found, please transfer some files to your device or adjust your
+   preferences." `FilePickerFragment.onViewCreated()` sets the right text, "No subtitles in this directory", and
+   `BaseBrowserFragment.updateEmptyView()` writes the general one over it.
+
 ## Observations about VLC for Android
 
+- **The subtitle picker lists names without extensions.** `clip.srt` and `clip.ass` would both be "clip" there; the
+  browser shows the whole name. A `.txt` file is offered as subtitles too, with the same icon (run 51795279193).
 - **Duplicate navigation ids.** `main.xml` contains both a `BottomNavigationView` and a
   `NavigationRailView`, and both inflate the same `bottom_navigation` menu. `withId(R.id.nav_video)`
   therefore matches two views (`AmbiguousViewMatcherException`). The upstream Espresso suite avoids

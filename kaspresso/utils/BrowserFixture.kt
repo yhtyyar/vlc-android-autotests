@@ -28,8 +28,9 @@ object BrowserFixture {
     const val VIDEO = "clip.mp4"
     const val UNKNOWN_FILE = "notes.txt"
 
-    /** Not in the folder until a test asks for it with [addSubtitles]. */
+    /** Not in the folder until a test asks for them with [addSubtitles] and [addNewTrack]. */
     const val SUBTITLES = "clip.srt"
+    const val NEW_TRACK = "new track.mp3"
 
     /**
      * In this order for a person; "10" comes first when the names are compared as plain text. VLC compares a number by
@@ -53,6 +54,8 @@ object BrowserFixture {
         copyAsset("sample_video.mp4", file(VIDEO))
         listOf(TRACK_2, TRACK_10, "$FOLDER/$NESTED_TRACK").forEach { copyAsset("sample_audio.mp3", file(it)) }
     }
+
+    fun addNewTrack() = copyAsset("sample_audio.mp3", file(NEW_TRACK))
 
     fun addSubtitles() = file(SUBTITLES).writeText("1\n00:00:00,000 --> 00:00:02,000\nHello\n")
 

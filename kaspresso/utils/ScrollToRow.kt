@@ -9,6 +9,8 @@ import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.util.HumanReadables
+import io.github.kakaocup.kakao.common.builders.ViewBuilder
+import io.github.kakaocup.kakao.recycler.KRecyclerItem
 import io.github.kakaocup.kakao.recycler.KRecyclerView
 import org.hamcrest.Matcher
 
@@ -21,6 +23,17 @@ import org.hamcrest.Matcher
  * looks at is still empty, and none is ever found (run 51791267721, "Found 0 items matching").
  */
 fun KRecyclerView.scrollToRow(row: Matcher<View>) = act { ScrollToRow(row) }
+
+/**
+ * The row that [isTheRow] describes, brought to the screen; it has to be in the list.
+ *
+ * `childWith` scrolls too, but not in every list ([scrollToRow]) and without a word when it could not. Then a tap waits
+ * in vain for a row that is below the edge.
+ */
+inline fun <reified T : KRecyclerItem<*>> KRecyclerView.rowWith(noinline isTheRow: ViewBuilder.() -> Unit): T {
+    scrollToRow(ViewBuilder().apply(isTheRow).getViewMatcher())
+    return childWith(isTheRow)
+}
 
 private class ScrollToRow(private val row: Matcher<View>) : ViewAction {
 

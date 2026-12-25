@@ -12,10 +12,13 @@ import org.junit.Test
 import org.videolan.vlc.R
 import org.videolan.vlc.kaspresso.KaspressoUITest
 import org.videolan.vlc.kaspresso.scenarios.OpenBrowserFolder
+import org.videolan.vlc.kaspresso.screens.AddToPlaylistScreen
 import org.videolan.vlc.kaspresso.screens.BrowserSelectionBar
 import org.videolan.vlc.kaspresso.screens.ContextSheetScreen
 import org.videolan.vlc.kaspresso.screens.DeleteDialogScreen
 import org.videolan.vlc.kaspresso.screens.FileBrowserScreen
+import org.videolan.vlc.kaspresso.screens.MainBrowserScreen
+import org.videolan.vlc.kaspresso.screens.MainScreen
 import org.videolan.vlc.kaspresso.utils.BrowserFixture
 import org.videolan.vlc.kaspresso.utils.BrowserFixture.EMPTY_FOLDER
 import org.videolan.vlc.kaspresso.utils.BrowserFixture.FOLDER
@@ -23,10 +26,11 @@ import org.videolan.vlc.kaspresso.utils.BrowserFixture.TRACK_10
 import org.videolan.vlc.kaspresso.utils.BrowserFixture.TRACK_2
 import org.videolan.vlc.kaspresso.utils.BrowserFixture.UNKNOWN_FILE
 import org.videolan.vlc.kaspresso.utils.BrowserFixture.VIDEO
+import org.videolan.vlc.kaspresso.utils.ensureAppIsOpen
 import org.videolan.vlc.kaspresso.utils.stepForEach
 
 /**
- * TC-018.5 … TC-018.8: what can be done with a file. From `FileBrowserFragmentUITest` of VLC, which checked that the
+ * TC-018.5 … TC-018.8, TC-018.12: what can be done with a file. From `FileBrowserFragmentUITest` of VLC, which checked that the
  * menus open and that a few of the options are there; here the set of options is exact, and Delete is carried through.
  */
 @Epic("VLC Android")
@@ -129,6 +133,39 @@ class FileActionsTest : KaspressoUITest() {
             FileBrowserScreen.pressBack()
             BrowserSelectionBar.assertIsClosed()
             FileBrowserScreen.assertTitle(BrowserFixture.ROOT)
+        }
+    }
+
+    @Test
+    @Story("Selection")
+    @Severity(SeverityLevel.NORMAL)
+    @Description(
+        "TC-018.12: A long press on a storage selects it on the first screen: it can be played and added to a playlist, " +
+            "but not deleted"
+    )
+    fun selectingAStorage() = fileTest().run {
+        val storage = context.getString(R.string.internal_memory)
+
+        step("Long press selects the storage") {
+            ensureAppIsOpen()
+            MainScreen.directoriesTab.click()
+            MainBrowserScreen.storage(storage).longClick()
+            BrowserSelectionBar {
+                play.isDisplayed()
+                addToPlaylist.isDisplayed()
+                assertNoFileActions()
+            }
+            device.screenshots.take("browser_storage_selected")
+        }
+        step("A tap on it closes the selection instead of opening the storage") {
+            MainBrowserScreen.storage(storage).click()
+            BrowserSelectionBar.assertIsClosed()
+            MainBrowserScreen.localEntry.isDisplayed()
+        }
+        step("Add to playlist asks which one") {
+            MainBrowserScreen.storage(storage).longClick()
+            BrowserSelectionBar.addToPlaylist.click()
+            AddToPlaylistScreen.newName.isDisplayed()
         }
     }
 

@@ -4,14 +4,13 @@ import android.view.View
 import androidx.test.platform.app.InstrumentationRegistry
 import com.kaspersky.components.kautomator.component.text.UiButton
 import com.kaspersky.kaspresso.screens.KScreen
-import io.github.kakaocup.kakao.common.builders.ViewBuilder
 import io.github.kakaocup.kakao.common.views.KView
 import io.github.kakaocup.kakao.recycler.KRecyclerItem
 import io.github.kakaocup.kakao.recycler.KRecyclerView
 import io.github.kakaocup.kakao.text.KTextView
 import org.hamcrest.Matcher
 import org.videolan.vlc.R
-import org.videolan.vlc.kaspresso.utils.scrollToRow
+import org.videolan.vlc.kaspresso.utils.rowWith
 
 /** The content of one folder (FileBrowserFragment). The root of the browser is [MainBrowserScreen]. */
 object FileBrowserScreen : KScreen<FileBrowserScreen>() {
@@ -35,22 +34,13 @@ object FileBrowserScreen : KScreen<FileBrowserScreen>() {
 
     fun assertTitle(title: String) = MainScreen.toolbar.hasDescendant { withText(title) }
 
-    /**
-     * Scrolls to the row of this file or folder and returns it; the row has to be there.
-     *
-     * `childWith` scrolls too, but not in this list ([scrollToRow]) and without a word about it. Then a tap waits in vain
-     * for a row that is below the edge (the file picker is a small window, run 51753735999).
-     */
-    fun row(name: String, checks: BrowserRow.() -> Unit = {}): BrowserRow {
-        val isTheRow: ViewBuilder.() -> Unit = {
-            withDescendant {
-                withId(R.id.title)
-                withText(name)
-            }
+    /** Scrolls to the row of this file or folder and returns it; the row has to be there. */
+    fun row(name: String, checks: BrowserRow.() -> Unit = {}): BrowserRow = fileList.rowWith<BrowserRow> {
+        withDescendant {
+            withId(R.id.title)
+            withText(name)
         }
-        fileList.scrollToRow(ViewBuilder().apply(isTheRow).getViewMatcher())
-        return fileList.childWith<BrowserRow>(isTheRow).apply(checks)
-    }
+    }.apply(checks)
 
     /** The whole list: these names, in this order, and nothing else. */
     fun assertRows(vararg names: String) {
@@ -84,6 +74,12 @@ object BrowserSelectionBar : KScreen<BrowserSelectionBar>() {
 
     fun assertSelected(count: Int) =
         title.hasText(InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.selection_count, count))
+
+    /** A storage or a favorite on the first screen of the browser: there is no file to tell about or to delete. */
+    fun assertNoFileActions() {
+        info.doesNotExist()
+        KView { withId(R.id.action_mode_file_delete) }.doesNotExist()
+    }
 
     fun assertIsClosed() = play.doesNotExist()
 }

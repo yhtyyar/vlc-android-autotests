@@ -24,11 +24,16 @@ import org.videolan.vlc.kaspresso.utils.BrowserFixture.FOLDER
 import org.videolan.vlc.kaspresso.utils.BrowserFixture.PARENT
 import org.videolan.vlc.kaspresso.utils.BrowserFixture.ROOT
 import org.videolan.vlc.kaspresso.utils.BrowserFixture.SUBTITLES
+import org.videolan.vlc.kaspresso.utils.BrowserFixture.UNKNOWN_FILE
+import org.videolan.vlc.kaspresso.utils.knownDefect
 import org.videolan.vlc.kaspresso.utils.pressSystemBack
 
 /**
  * TC-021: the window the player picks a subtitle file with. `FilePickerFragmentUITest` of VLC opens two folders and counts
  * three rows in the second one; here the result the player gets back is checked, as well as what is offered.
+ *
+ * The files are listed without their extensions here, unlike in the browser. A `.txt` file is offered as well: there are
+ * subtitle formats that use it, and VLC goes by the extension.
  */
 @Epic("VLC Android")
 @Feature("File picker")
@@ -40,6 +45,9 @@ class FilePickerTest : KaspressoUITest() {
     private lateinit var picker: ActivityScenario<FilePickerActivity>
 
     private val storage get() = context.getString(R.string.internal_memory)
+
+    private val subtitlesRow = SUBTITLES.substringBeforeLast('.')
+    private val textRow = UNKNOWN_FILE.substringBeforeLast('.')
 
     private fun pickerTest() = before {
         BrowserFixture.create()
@@ -57,12 +65,12 @@ class FilePickerTest : KaspressoUITest() {
     @Description("TC-021.1: Only folders and subtitles are offered, and the player gets the file that was tapped")
     fun pickingAFile() = pickerTest().run {
         openFolder()
-        step("The video, the tracks and the text file are not offered") {
-            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, SUBTITLES)
+        step("The video and the tracks are not offered") {
+            FileBrowserScreen.assertRows(FOLDER, EMPTY_FOLDER, subtitlesRow, textRow)
             device.screenshots.take("picker_folders_and_subtitles")
         }
         step("Tap the subtitles: the window closes and returns the file") {
-            FileBrowserScreen.row(SUBTITLES).click()
+            FileBrowserScreen.row(subtitlesRow).click()
             val result = picker.result
             assertEquals(Activity.RESULT_OK, result.resultCode)
             assertEquals(
@@ -75,15 +83,11 @@ class FilePickerTest : KaspressoUITest() {
     @Test
     @Story("Subtitles from a file")
     @Severity(SeverityLevel.NORMAL)
-    @Description("TC-021.2: A folder without subtitles says so; Back goes up to the storages and then closes without a result")
+    @Description("TC-021.2: Back goes from a folder without subtitles up to the storages and then closes without a result")
     fun leavingWithoutAFile() = pickerTest().run {
         openFolder()
-        step("There is only a track in \"$FOLDER\"") {
-            FileBrowserScreen.row(FOLDER).click()
-            FileBrowserScreen.emptyText.hasText(R.string.no_subs_found)
-            device.screenshots.take("picker_no_subtitles")
-        }
-        listOf(SUBTITLES, ROOT, PARENT, storage).forEach { row ->
+        openFolderWithoutSubtitles()
+        listOf(subtitlesRow, ROOT, PARENT, storage).forEach { row ->
             step("Back: one level up, where \"$row\" is") {
                 pressSystemBack()
                 FileBrowserScreen.row(row).isDisplayed()
@@ -93,6 +97,26 @@ class FilePickerTest : KaspressoUITest() {
             pressSystemBack()
             assertEquals(Activity.RESULT_CANCELED, picker.result.resultCode)
         }
+    }
+
+    @Test
+    @Story("Subtitles from a file")
+    @Severity(SeverityLevel.MINOR)
+    @Description("TC-021.3: A folder without subtitles says that there are no subtitles in it")
+    fun aFolderWithoutSubtitlesSaysSo() = pickerTest().run {
+        openFolder()
+        openFolderWithoutSubtitles()
+        step("The text is about subtitles") {
+            knownDefect("The subtitle picker says that there are no media files") {
+                FileBrowserScreen.emptyText.hasText(R.string.no_subs_found)
+            }
+        }
+    }
+
+    private fun TestContext<Unit>.openFolderWithoutSubtitles() = step("There is only a track in \"$FOLDER\"") {
+        FileBrowserScreen.row(FOLDER).click()
+        FileBrowserScreen.emptyText.isDisplayed()
+        device.screenshots.take("picker_no_subtitles")
     }
 
     private fun TestContext<Unit>.openFolder() = step("Go to the folder with the subtitles") {
